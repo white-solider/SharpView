@@ -1,0 +1,2748 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>股市View — 台股與台指期盤後追蹤平台</title>
+
+    <!-- 字型：Inter 與思源黑體 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Font Awesome 圖示 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <!-- Tailwind CSS 安全載入與設定 -->
+    <script>
+        function initTailwindConfig() {
+            if (typeof window.tailwind !== 'undefined') {
+                window.tailwind.config = {
+                    darkMode: 'class',
+                    theme: {
+                        extend: {
+                            fontFamily: {
+                                sans: ['Inter', 'Noto Sans TC', 'system-ui', 'sans-serif'],
+                                mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+                            },
+                            colors: {
+                                tw: {
+                                    up: '#f43f5e',
+                                    upBg: 'rgba(244, 63, 94, 0.14)',
+                                    down: '#10b981',
+                                    downBg: 'rgba(16, 185, 129, 0.14)',
+                                    flat: '#94a3b8',
+                                    flatBg: 'rgba(148, 163, 184, 0.14)'
+                                }
+                            }
+                        }
+                    }
+                };
+            }
+        }
+    </script>
+    <script src="https://cdn.tailwindcss.com" onload="initTailwindConfig()"></script>
+
+    <style>
+        /* 基礎字型與捲動條 */
+        body {
+            font-family: 'Inter', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+            background-color: #020617;
+            color: #f8fafc;
+            overflow-x: hidden;
+        }
+
+        /* 台股紅漲綠跌備援樣式（避免 CDN 延遲時失色） */
+        .text-tw-up { color: #f43f5e; }
+        .bg-tw-upBg { background-color: rgba(244, 63, 94, 0.14); }
+        .text-tw-down { color: #10b981; }
+        .bg-tw-downBg { background-color: rgba(16, 185, 129, 0.14); }
+        .text-tw-flat { color: #94a3b8; }
+        .bg-tw-flatBg { background-color: rgba(148, 163, 184, 0.14); }
+
+        /* 數字等寬對齊 */
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* 脈衝圓點 */
+        @keyframes livePulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.4; transform: scale(0.9); }
+        }
+        .live-dot {
+            animation: livePulse 2s ease-in-out infinite;
+        }
+
+        /* 彈窗淡入縮放 */
+        @keyframes modalPopIn {
+            0% { opacity: 0; transform: scale(0.94) translateY(8px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .modal-panel {
+            animation: modalPopIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        /* Toast 滑入 */
+        @keyframes toastSlideIn {
+            0% { opacity: 0; transform: translateX(24px) scale(0.96); }
+            100% { opacity: 1; transform: translateX(0) scale(1); }
+        }
+        .toast-item {
+            animation: toastSlideIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        /* ================= 全域按鈕動作反饋與動作動畫 ================= */
+        button {
+            -webkit-tap-highlight-color: transparent;
+            will-change: transform, box-shadow, filter;
+        }
+
+        button:not([role="switch"]) {
+            position: relative;
+            overflow: hidden;
+            transition:
+                transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+                background-color 0.2s ease,
+                border-color 0.22s ease,
+                color 0.2s ease,
+                filter 0.2s ease;
+        }
+
+        /* 懸停雙層流光掃描特效 */
+        button:not([role="switch"])::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(
+                115deg,
+                transparent 18%,
+                rgba(255, 255, 255, 0.14) 42%,
+                rgba(255, 255, 255, 0.32) 50%,
+                rgba(255, 255, 255, 0.14) 58%,
+                transparent 82%
+            );
+            transform: translateX(-140%) skewX(-20deg);
+            transition: transform 0.62s cubic-bezier(0.22, 1, 0.36, 1);
+            pointer-events: none;
+        }
+
+        button:not([role="switch"]):hover::after {
+            transform: translateX(140%) skewX(-20deg);
+        }
+
+        /* 懸停立體微浮起與霓虹光暈 */
+        button:not([role="switch"]):hover {
+            transform: translateY(-2.5px) scale(1.028);
+            box-shadow:
+                0 10px 24px -6px rgba(99, 102, 241, 0.42),
+                0 0 14px -2px rgba(244, 63, 94, 0.22),
+                inset 0 1px 0 rgba(255, 255, 255, 0.22);
+            filter: brightness(1.1);
+        }
+
+        /* 按下瞬間紮實物理下壓感 */
+        button:not([role="switch"]):active {
+            transform: translateY(1.5px) scale(0.92);
+            box-shadow:
+                0 2px 6px -2px rgba(15, 23, 42, 0.75),
+                inset 0 2px 6px rgba(0, 0, 0, 0.25);
+            filter: brightness(0.95);
+        }
+
+        /* 鍵盤與觸控焦點微光外框 */
+        button:focus-visible {
+            outline: none;
+            box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.9), 0 0 0 4px rgba(129, 140, 248, 0.85);
+        }
+
+        /* Toggle Switch 專屬果凍彈性觸控反饋 */
+        button[role="switch"] {
+            transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.24s ease, box-shadow 0.24s ease;
+        }
+        button[role="switch"]:hover {
+            transform: scale(1.08);
+            box-shadow: 0 0 16px rgba(99, 102, 241, 0.55);
+        }
+        button[role="switch"]:active {
+            transform: scale(0.91);
+        }
+        button[role="switch"]:active > span {
+            width: 1.55rem;
+        }
+
+        /* 點擊擴散光波漣漪 */
+        @keyframes btnRippleExpand {
+            0% {
+                transform: translate(-50%, -50%) scale(0);
+                opacity: 0.85;
+            }
+            100% {
+                transform: translate(-50%, -50%) scale(3.1);
+                opacity: 0;
+            }
+        }
+        .btn-ripple-wave {
+            position: absolute;
+            border-radius: 9999px;
+            pointer-events: none;
+            background: radial-gradient(circle, rgba(255, 255, 255, 0.78) 0%, rgba(129, 140, 248, 0.36) 44%, transparent 74%);
+            animation: btnRippleExpand 0.58s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            z-index: 10;
+        }
+
+        /* 點擊完成彈性過衝回彈（Spring Overshoot） */
+        @keyframes btnActionPop {
+            0% { transform: scale(0.92) translateY(1px); }
+            45% { transform: scale(1.06) translateY(-2px); }
+            75% { transform: scale(0.985) translateY(0); }
+            100% { transform: scale(1) translateY(0); }
+        }
+        .btn-action-pop {
+            animation: btnActionPop 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        /* 點擊瞬間迸發星芒微粒（固定於視窗層避免被按鈕裁切） */
+        @keyframes btnSparkFly {
+            0% {
+                transform: translate(-50%, -50%) translate(0, 0) scale(1.15) rotate(0deg);
+                opacity: 1;
+            }
+            70% {
+                opacity: 0.85;
+            }
+            100% {
+                transform: translate(-50%, -50%) translate(var(--tx), var(--ty)) scale(0.15) rotate(140deg);
+                opacity: 0;
+            }
+        }
+        .btn-click-spark {
+            position: fixed;
+            pointer-events: none;
+            z-index: 9999;
+            border-radius: 9999px;
+            animation: btnSparkFly 0.54s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* 按鈕內圖示專屬微動畫 */
+        button i {
+            transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        button:hover .fa-gear {
+            transform: rotate(120deg) scale(1.12);
+        }
+        button:hover .fa-plus {
+            transform: rotate(90deg) scale(1.18);
+        }
+        button:hover .fa-rotate-right {
+            transform: rotate(220deg);
+        }
+        button:hover .fa-trash-can {
+            transform: rotate(-16deg) scale(1.14);
+        }
+        button:hover .fa-pen,
+        button:hover .fa-pen-to-square {
+            transform: rotate(-14deg) translateY(-1px) scale(1.12);
+        }
+        button:hover .fa-bolt,
+        button:hover .fa-chart-line,
+        button:hover .fa-palette {
+            transform: translateY(-1.5px) scale(1.16);
+        }
+        button:hover .fa-xmark {
+            transform: rotate(90deg) scale(1.14);
+        }
+        @keyframes bellRing {
+            0%, 100% { transform: rotate(0deg); }
+            20% { transform: rotate(18deg); }
+            40% { transform: rotate(-16deg); }
+            60% { transform: rotate(12deg); }
+            80% { transform: rotate(-8deg); }
+        }
+        button:hover .fa-bell {
+            animation: bellRing 0.55s ease-in-out;
+        }
+
+        /* 讓深色卡片帶有微透明玻璃質感，使背景燦爛 K 棒能隱約透光同時維持高可讀性 */
+        main .bg-slate-900 {
+            background-color: rgba(15, 23, 42, 0.78);
+            backdrop-filter: blur(10px);
+        }
+        main .bg-slate-900\/70 {
+            background-color: rgba(15, 23, 42, 0.70);
+            backdrop-filter: blur(10px);
+        }
+
+        /* 背景環境微光暈（紅綠霓虹與星夜紫交融） */
+        .kbar-ambient-glow {
+            background:
+                radial-gradient(circle at 16% 20%, rgba(244, 63, 94, 0.16), transparent 44%),
+                radial-gradient(circle at 84% 26%, rgba(16, 185, 129, 0.16), transparent 46%),
+                radial-gradient(circle at 50% 84%, rgba(99, 102, 241, 0.14), transparent 50%),
+                radial-gradient(circle at 50% 45%, rgba(250, 204, 21, 0.05), transparent 55%);
+        }
+
+        /* 自訂捲軸 */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100 antialiased selection:bg-indigo-500/30">
+
+    <!-- 背景燦爛閃爍 K 棒舞台層 -->
+    <div id="bg-kbar-layer" class="fixed inset-0 z-0 pointer-events-none transition-opacity duration-500 overflow-hidden">
+        <div class="absolute inset-0 kbar-ambient-glow"></div>
+        <canvas id="bg-kbar-canvas" class="block w-full h-full"></canvas>
+    </div>
+
+    <!-- 頂部導覽列 -->
+    <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-xl">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <!-- 左側品牌標誌 -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-rose-500 via-indigo-500 to-emerald-500 p-[1px] shadow-lg shadow-indigo-500/20">
+                    <div class="w-full h-full rounded-[11px] bg-slate-950 flex items-center justify-center">
+                        <i class="fa-solid fa-chart-line text-lg bg-gradient-to-r from-rose-400 to-emerald-400 bg-clip-text text-transparent"></i>
+                    </div>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white">股市View</h1>
+                        <span class="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-800/90 text-slate-300 border border-slate-700/80">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 live-dot"></span>
+                            盤後即時追蹤
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-400">13:30 加權 ・ 13:45 台指期 ・ 05:00 盤後全紀錄</p>
+                </div>
+            </div>
+
+            <!-- 右側時間與設定按鈕 -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <div class="hidden md:flex flex-col items-end px-3 py-1.5 rounded-xl bg-slate-900/90 border border-slate-800">
+                    <div class="flex items-center gap-1.5 text-xs text-slate-400">
+                        <i class="fa-regular fa-clock text-indigo-400"></i>
+                        <span id="live-date">2026/12/29</span>
+                    </div>
+                    <div id="live-clock" class="text-sm font-bold font-mono tabular-nums text-white tracking-wider">14:31:00</div>
+                </div>
+
+                <!-- 模擬 13:30 收盤快速按鈕 -->
+                <button type="button" onclick="simulateMarketClose('taiex')" class="inline-flex items-center gap-2 px-3 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold shadow-lg shadow-indigo-500/25">
+                    <i class="fa-solid fa-bolt text-amber-300"></i>
+                    <span>模擬 13:30 收盤與推播</span>
+                </button>
+
+                <!-- 設定（齒輪）按鈕 -->
+                <button type="button" onclick="openSettingsModal()" aria-label="開啟設定" class="relative inline-flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-slate-200">
+                    <i class="fa-solid fa-gear text-base"></i>
+                    <span id="header-notify-dot" class="absolute top-2 right-2 w-2 h-2 rounded-full bg-slate-500 ring-2 ring-slate-900"></span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主內容區 -->
+    <main class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- 排程狀態提示條與快速測試列 -->
+        <section class="bg-slate-900/70 border border-slate-800 rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2.5 text-xs sm:text-sm">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 font-medium">
+                    <i class="fa-solid fa-satellite-dish"></i>
+                    自動鎖定排程
+                </span>
+                <span id="next-schedule-hint" class="text-slate-300">
+                    監控中：每日 13:30 鎖定加權並推播損益、13:45 鎖定台指期日盤、05:00 鎖定台指期盤後。
+                </span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="simulateMarketClose('tx_day')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200">
+                    <i class="fa-solid fa-bolt text-sky-400 mr-1"></i>模擬 13:45 台指期
+                </button>
+                <button type="button" onclick="simulateMarketClose('tx_night')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200">
+                    <i class="fa-solid fa-bolt text-purple-400 mr-1"></i>模擬 05:00 盤後
+                </button>
+                <button type="button" onclick="restoreDefaultMarkets()" class="px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-xs font-medium text-amber-300">
+                    <i class="fa-solid fa-rotate-right mr-1"></i>還原 12/29 最新收盤
+                </button>
+            </div>
+        </section>
+
+        <!-- 三大市場最後收盤卡片 -->
+        <section>
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-landmark text-rose-400"></i>
+                    三大市場最後收盤結果
+                </h2>
+                <span class="text-xs text-slate-400">點擊卡片可切換下方分時走勢圖</span>
+            </div>
+
+            <div id="market-cards-grid" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <!-- 由 JS 動態渲染 -->
+            </div>
+        </section>
+
+        <!-- 互動式當日分時走勢面積圖（仿圖片風格） -->
+        <section class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl">
+            <!-- 圖表標題與控制列 -->
+            <div class="p-4 sm:p-5 border-b border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h2 id="chart-title" class="text-base sm:text-lg font-bold text-white">加權指數 (TAIEX) 當日分時走勢</h2>
+                        <span id="chart-close-badge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-tw-upBg text-tw-up tabular-nums">
+                            38,774.44 (+904.10 / +2.39%)
+                        </span>
+                    </div>
+                    <p id="chart-subtitle" class="text-xs text-slate-400 mt-1">
+                        滑鼠移入或手指滑動圖表可查看任意時間點報價（UTC+8）
+                    </p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <!-- 市場切換頁籤 -->
+                    <div class="inline-flex rounded-xl bg-slate-950/90 p-1 border border-slate-800 gap-1">
+                        <button type="button" id="chart-tab-taiex" onclick="selectChartMarket('taiex')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white">
+                            加權 13:30
+                        </button>
+                        <button type="button" id="chart-tab-tx_day" onclick="selectChartMarket('tx_day')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white">
+                            台指期 13:45
+                        </button>
+                        <button type="button" id="chart-tab-tx_night" onclick="selectChartMarket('tx_night')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white">
+                            盤後 05:00
+                        </button>
+                    </div>
+
+                    <!-- 線圖配色切換（截圖青綠風格 vs 台灣紅漲綠跌） -->
+                    <button type="button" id="chart-color-btn" onclick="toggleChartColorMode()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-teal-300">
+                        <i class="fa-solid fa-palette"></i>
+                        <span id="chart-color-label">青綠風格</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 仿截圖清亮白底分時圖畫布容器 -->
+            <div class="p-3 sm:p-4 bg-slate-950/50">
+                <div id="intraday-chart-wrapper" class="relative w-full h-[290px] sm:h-[340px] rounded-xl bg-white border border-slate-200/90 overflow-hidden select-none touch-none shadow-inner">
+                    <canvas id="intraday-chart-canvas" class="block w-full h-full cursor-crosshair"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- 個人持股與當日損益管理 -->
+        <section class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+            <div class="p-4 sm:p-5 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-briefcase text-indigo-400"></i>
+                        我的持股與 13:30 當日損益試算
+                    </h2>
+                    <p class="text-xs text-slate-400 mt-0.5">所有持股將自動儲存於瀏覽器，並於每日 13:30 加權收盤後推播當日總損益</p>
+                </div>
+
+                <button type="button" onclick="openHoldingModal()" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold shadow-lg shadow-emerald-600/20">
+                    <i class="fa-solid fa-plus"></i>
+                    <span>新增持股</span>
+                </button>
+            </div>
+
+            <!-- 損益總覽卡片 -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 sm:p-5 bg-slate-950/40 border-b border-slate-800/80">
+                <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-4">
+                    <div class="text-xs text-slate-400">持股總市值 (TWD)</div>
+                    <div id="summary-total-value" class="text-xl sm:text-2xl font-extrabold text-white tabular-nums mt-1">$0</div>
+                    <div id="summary-holdings-count" class="text-xs text-slate-500 mt-1">目前共 0 檔持股</div>
+                </div>
+                <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-4">
+                    <div class="text-xs text-slate-400 flex items-center gap-1.5">
+                        <span>當日損益 (13:30 推播依據)</span>
+                        <i class="fa-solid fa-bell text-amber-400 text-[11px]"></i>
+                    </div>
+                    <div id="summary-today-pnl" class="text-xl sm:text-2xl font-extrabold text-tw-flat tabular-nums mt-1">$0</div>
+                    <div id="summary-today-pct" class="text-xs text-slate-400 tabular-nums mt-1">當日報酬率 0.00%</div>
+                </div>
+                <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-4">
+                    <div class="text-xs text-slate-400">帳面未實現總損益</div>
+                    <div id="summary-total-pnl" class="text-xl sm:text-2xl font-extrabold text-tw-flat tabular-nums mt-1">$0</div>
+                    <div id="summary-total-pct" class="text-xs text-slate-400 tabular-nums mt-1">總報酬率 0.00%</div>
+                </div>
+            </div>
+
+            <!-- 持股表格 / 空狀態 -->
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse min-w-[720px]">
+                    <thead>
+                        <tr class="border-b border-slate-800 text-xs text-slate-400 bg-slate-950/40">
+                            <th class="py-3 px-4 font-semibold">股票代號 / 名稱</th>
+                            <th class="py-3 px-4 font-semibold text-right">持有股數</th>
+                            <th class="py-3 px-4 font-semibold text-right">平均成本</th>
+                            <th class="py-3 px-4 font-semibold text-right">昨收 / 今日收盤</th>
+                            <th class="py-3 px-4 font-semibold text-right">當日損益</th>
+                            <th class="py-3 px-4 font-semibold text-right">累計損益</th>
+                            <th class="py-3 px-4 font-semibold text-center">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="holdings-tbody" class="divide-y divide-slate-800/70 text-sm">
+                        <!-- 由 JS 渲染 -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- 歷史收盤與推播紀錄 -->
+        <section class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+            <div class="p-4 sm:p-5 border-b border-slate-800 flex items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-clock-rotate-left text-amber-400"></i>
+                        歷史收盤與推播紀錄
+                    </h2>
+                    <p class="text-xs text-slate-400 mt-0.5">保留各時段最後收盤點數與 13:30 持股損益快照</p>
+                </div>
+                <button type="button" onclick="confirmClearHistory()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-rose-500/20 hover:text-rose-300 border border-slate-700 hover:border-rose-500/40 text-xs font-medium text-slate-300">
+                    <i class="fa-solid fa-trash-can mr-1"></i>清除紀錄
+                </button>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse min-w-[640px]">
+                    <thead>
+                        <tr class="border-b border-slate-800 text-xs text-slate-400 bg-slate-950/40">
+                            <th class="py-3 px-4 font-semibold">紀錄時間</th>
+                            <th class="py-3 px-4 font-semibold">市場 / 時段</th>
+                            <th class="py-3 px-4 font-semibold text-right">收盤點數</th>
+                            <th class="py-3 px-4 font-semibold text-right">漲跌 / 漲跌幅</th>
+                            <th class="py-3 px-4 font-semibold text-right">當日持股損益</th>
+                        </tr>
+                    </thead>
+                    <tbody id="history-tbody" class="divide-y divide-slate-800/70 text-sm">
+                        <!-- 由 JS 渲染 -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <footer class="text-center text-xs text-slate-500 pt-2 pb-8">
+            股市View ・ 個人台股與台指期盤後追蹤平台 ・ 所有持股與紀錄皆安全儲存於您的本機瀏覽器
+        </footer>
+    </main>
+
+    <!-- ================= 1. 初次開啟通知確認彈窗 ================= -->
+    <div id="initial-notify-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="modal-panel w-full max-w-md rounded-2xl bg-slate-900 border border-slate-700/80 shadow-2xl p-6 space-y-5">
+            <div class="flex items-start gap-4">
+                <div class="w-12 h-12 rounded-2xl bg-indigo-500/20 border border-indigo-500/40 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-bell text-indigo-400 text-xl"></i>
+                </div>
+                <div>
+                    <h3 class="text-lg font-bold text-white">是否開啟每日 13:30 損益推播通知？</h3>
+                    <p class="text-sm text-slate-300 mt-1.5 leading-relaxed">
+                        開啟後，股市View 將於每日下午 <span class="text-amber-300 font-semibold">13:30 加權指數收盤</span> 時，自動推播通知您當日的持股損益結果。之後也隨時可在右上角「設定（齒輪）」中更改。
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row justify-end gap-2.5 pt-2">
+                <button type="button" onclick="handleInitialNotifyChoice(false)" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm font-medium text-slate-300">
+                    暫時不要
+                </button>
+                <button type="button" onclick="handleInitialNotifyChoice(true)" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold text-white shadow-lg shadow-indigo-600/30">
+                    <i class="fa-solid fa-bell mr-1.5"></i>立即開啟通知
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= 2. 設定（齒輪）彈窗 ================= -->
+    <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="modal-panel w-full max-w-lg rounded-2xl bg-slate-900 border border-slate-700/80 shadow-2xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+                <h3 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-gear text-indigo-400"></i>
+                    平台設定
+                </h3>
+                <button type="button" onclick="closeSettingsModal()" aria-label="關閉設定" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-4">
+                <!-- 每日 13:30 通知開關 -->
+                <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-4 space-y-3">
+                    <div class="flex items-center justify-between gap-4">
+                        <div>
+                            <div class="text-sm font-semibold text-white flex items-center gap-2">
+                                <i id="settings-notify-icon" class="fa-solid fa-bell text-indigo-400"></i>
+                                每日 13:30 收盤損益通知
+                            </div>
+                            <p class="text-xs text-slate-400 mt-1">於加權指數 13:30 收盤後自動推播當日持股總損益</p>
+                            <div class="mt-2 flex items-center gap-2">
+                                <span id="settings-notify-status" class="inline-flex items-center text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-800 text-slate-400">
+                                    已關閉
+                                </span>
+                                <span id="settings-browser-perm" class="text-[11px] text-slate-500"></span>
+                            </div>
+                        </div>
+
+                        <button id="settings-notify-toggle" type="button" role="switch" aria-checked="false" onclick="toggleNotificationFromSettings()" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-slate-700 transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:ring-offset-slate-900">
+                            <span id="settings-notify-knob" class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out translate-x-0"></span>
+                        </button>
+                    </div>
+
+                    <div class="pt-2 border-t border-slate-800/80 flex justify-end">
+                        <button type="button" onclick="sendTestNotification()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-indigo-300">
+                            <i class="fa-solid fa-paper-plane mr-1"></i>發送測試損益通知
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 背景燦爛 K 棒動畫開關 -->
+                <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-4 space-y-3">
+                    <div class="flex items-center justify-between gap-4">
+                        <div>
+                            <div class="text-sm font-semibold text-white flex items-center gap-2">
+                                <i id="settings-kbar-icon" class="fa-solid fa-wand-magic-sparkles text-amber-400"></i>
+                                背景燦爛 K 棒閃爍動畫
+                            </div>
+                            <p class="text-xs text-slate-400 mt-1">於畫面背景呈現雙層霓虹 K 棒、掃描光波與星芒閃爍特效</p>
+                            <div class="mt-2">
+                                <span id="settings-kbar-status" class="inline-flex items-center text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                                    已開啟・燦爛閃耀
+                                </span>
+                            </div>
+                        </div>
+
+                        <button id="settings-kbar-toggle" type="button" role="switch" aria-checked="true" onclick="toggleBackgroundKBarFromSettings()" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-indigo-600 transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:ring-offset-slate-900">
+                            <span id="settings-kbar-knob" class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out translate-x-5"></span>
+                        </button>
+                    </div>
+
+                    <!-- 閃耀強度切換 -->
+                    <div class="flex items-center justify-between pt-2 border-t border-slate-800/80">
+                        <span class="text-xs text-slate-400">閃爍燦爛程度</span>
+                        <div class="inline-flex rounded-lg bg-slate-900 p-1 border border-slate-800 gap-1">
+                            <button id="kbar-mode-soft" type="button" onclick="setBackgroundKBarMode('soft')" class="px-2.5 py-1 text-xs rounded-md text-slate-400 hover:text-white">
+                                柔和微光
+                            </button>
+                            <button id="kbar-mode-vivid" type="button" onclick="setBackgroundKBarMode('vivid')" class="px-2.5 py-1 text-xs rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/40 font-medium">
+                                燦爛閃耀
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <p class="text-xs text-slate-500 leading-relaxed">
+                    提示：若瀏覽器處於預覽沙盒環境而無法顯示系統桌面通知，平台會自動改以右上角即時提醒卡片（Toast）呈現 13:30 損益推播。
+                </p>
+            </div>
+
+            <div class="px-5 py-3.5 bg-slate-950/60 border-t border-slate-800 flex justify-end">
+                <button type="button" onclick="closeSettingsModal()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold text-white">
+                    完成
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= 3. 新增 / 編輯持股彈窗 ================= -->
+    <div id="holding-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="modal-panel w-full max-w-md rounded-2xl bg-slate-900 border border-slate-700/80 shadow-2xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+                <h3 id="holding-modal-title" class="text-base sm:text-lg font-bold text-white">新增個人持股</h3>
+                <button type="button" onclick="closeHoldingModal()" aria-label="關閉持股視窗" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form id="holding-form" onsubmit="saveHolding(event)" class="p-5 space-y-4">
+                <input type="hidden" id="holding-id">
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="holding-symbol" class="block text-xs font-medium text-slate-300 mb-1">股票代號 *</label>
+                        <input id="holding-symbol" type="text" required placeholder="例如 2330" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:border-indigo-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label for="holding-name" class="block text-xs font-medium text-slate-300 mb-1">股票名稱 *</label>
+                        <input id="holding-name" type="text" required placeholder="例如 台積電" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:border-indigo-500 focus:outline-none">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="holding-shares" class="block text-xs font-medium text-slate-300 mb-1">持有股數 *</label>
+                        <input id="holding-shares" type="number" step="1" min="1" required placeholder="1000 (=1張)" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white tabular-nums focus:border-indigo-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label for="holding-cost" class="block text-xs font-medium text-slate-300 mb-1">平均成本價 *</label>
+                        <input id="holding-cost" type="number" step="0.01" min="0" required placeholder="例如 1050" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white tabular-nums focus:border-indigo-500 focus:outline-none">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="holding-prev-close" class="block text-xs font-medium text-slate-300 mb-1">昨日收盤價 *</label>
+                        <input id="holding-prev-close" type="number" step="0.01" min="0" required placeholder="計算當日損益用" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white tabular-nums focus:border-indigo-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label for="holding-today-close" class="block text-xs font-medium text-slate-300 mb-1">今日收盤價 *</label>
+                        <input id="holding-today-close" type="number" step="0.01" min="0" required placeholder="13:30 收盤價" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white tabular-nums focus:border-indigo-500 focus:outline-none">
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-2.5 pt-2">
+                    <button type="button" onclick="closeHoldingModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm text-slate-300">
+                        取消
+                    </button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-sm font-semibold text-white">
+                        儲存持股
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ================= 4. 手動更新市場收盤數據彈窗 ================= -->
+    <div id="market-edit-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="modal-panel w-full max-w-md rounded-2xl bg-slate-900 border border-slate-700/80 shadow-2xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+                <h3 id="market-edit-title" class="text-base sm:text-lg font-bold text-white">更新收盤點數</h3>
+                <button type="button" onclick="closeMarketEditModal()" aria-label="關閉更新視窗" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form onsubmit="saveMarketEdit(event)" class="p-5 space-y-4">
+                <input type="hidden" id="market-edit-key">
+
+                <div>
+                    <label for="market-edit-prev" class="block text-xs font-medium text-slate-300 mb-1">前一日收盤點數 *</label>
+                    <input id="market-edit-prev" type="number" step="0.01" required class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white tabular-nums focus:border-indigo-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label for="market-edit-close" class="block text-xs font-medium text-slate-300 mb-1">最新收盤點數 *</label>
+                    <input id="market-edit-close" type="number" step="0.01" required class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white tabular-nums focus:border-indigo-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label for="market-edit-date" class="block text-xs font-medium text-slate-300 mb-1">紀錄日期標記</label>
+                    <input id="market-edit-date" type="text" placeholder="2026/12/29" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:border-indigo-500 focus:outline-none">
+                </div>
+
+                <div class="flex justify-end gap-2.5 pt-2">
+                    <button type="button" onclick="closeMarketEditModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm text-slate-300">
+                        取消
+                    </button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold text-white">
+                        確認更新並記錄
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ================= 5. 自訂確認對話框（取代瀏覽器 confirm） ================= -->
+    <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="modal-panel w-full max-w-sm rounded-2xl bg-slate-900 border border-slate-700/80 shadow-2xl p-5 space-y-4">
+            <div class="flex items-start gap-3">
+                <div class="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-triangle-exclamation text-rose-400"></i>
+                </div>
+                <div>
+                    <h3 id="confirm-modal-title" class="text-base font-bold text-white">確認操作</h3>
+                    <p id="confirm-modal-message" class="text-sm text-slate-300 mt-1"></p>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2.5">
+                <button type="button" onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm text-slate-300">
+                    取消
+                </button>
+                <button type="button" onclick="executeConfirmModal()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-sm font-semibold text-white">
+                    確認
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 右上角即時推播 Toast 容器 -->
+    <div id="toast-container" class="fixed top-20 right-4 z-[60] flex flex-col gap-2.5 w-[calc(100vw-2rem)] max-w-sm pointer-events-none"></div>
+
+    <script>
+        // ================= 常數與 LocalStorage 鍵名 =================
+        const STORAGE_KEYS = {
+            MARKETS: 'tw_tracker_markets_v2_20261229',
+            HOLDINGS: 'tw_tracker_holdings_v1',
+            HISTORY: 'tw_tracker_history_v2_20261229',
+            NOTIFY_PREF: 'tw_tracker_notify_pref_v1',      // 'enabled' | 'declined'
+            BG_KBAR_PREF: 'tw_tracker_bg_kbar_v1',         // 'enabled' | 'disabled'
+            BG_KBAR_MODE: 'tw_tracker_bg_kbar_mode_v1',    // 'vivid' | 'soft'
+            LAST_AUTO_TRIGGER: 'tw_tracker_last_trigger_v1'
+        };
+
+        // 預設三大市場資料（2026/12/29 最新實際收盤數據）
+        const DEFAULT_MARKETS = {
+            taiex: {
+                key: 'taiex',
+                name: '加權指數',
+                code: 'TAIEX',
+                closeTimeLabel: '13:30',
+                sessionDesc: '每日下午 13:30 鎖定最後收盤',
+                prevClose: 37870.34,
+                lastClose: 38774.44,
+                recordDate: '2026/12/29',
+                recordTime: '13:30:00',
+                accent: 'rose'
+            },
+            tx_day: {
+                key: 'tx_day',
+                name: '台指期 (日盤 01月)',
+                code: 'TX01',
+                closeTimeLabel: '13:45',
+                sessionDesc: '每日下午 13:45 鎖定最後收盤',
+                prevClose: 37983.00,
+                lastClose: 39062.00,
+                recordDate: '2026/12/29',
+                recordTime: '13:45:00',
+                accent: 'sky'
+            },
+            tx_night: {
+                key: 'tx_night',
+                name: '台指期盤後 (夜盤 01月)',
+                code: 'TX01 盤後',
+                closeTimeLabel: '05:00',
+                sessionDesc: '隔日早上 05:00 鎖定最後收盤',
+                prevClose: 37983.00,
+                lastClose: 38627.00,
+                recordDate: '2026/12/29',
+                recordTime: '05:00:00',
+                accent: 'purple'
+            }
+        };
+
+        // 預設不建立範例持股，由使用者自行新增
+        const DEFAULT_HOLDINGS = [];
+
+        // 預設 2026/12/29 歷史收盤紀錄
+        const DEFAULT_HISTORY = [
+            {
+                id: 'hist-20261229-txday',
+                timestamp: '2026/12/29 13:45:00',
+                marketKey: 'tx_day',
+                marketName: '台指期 (日盤 01月)',
+                closeTimeLabel: '13:45',
+                price: 39062.00,
+                change: 1079.00,
+                changePct: 2.84,
+                dailyPnL: null
+            },
+            {
+                id: 'hist-20261229-taiex',
+                timestamp: '2026/12/29 13:30:00',
+                marketKey: 'taiex',
+                marketName: '加權指數',
+                closeTimeLabel: '13:30',
+                price: 38774.44,
+                change: 904.10,
+                changePct: 2.39,
+                dailyPnL: 0
+            },
+            {
+                id: 'hist-20261229-txnight',
+                timestamp: '2026/12/29 05:00:00',
+                marketKey: 'tx_night',
+                marketName: '台指期盤後 (夜盤 01月)',
+                closeTimeLabel: '05:00',
+                price: 38627.00,
+                change: 644.00,
+                changePct: 1.70,
+                dailyPnL: null
+            }
+        ];
+
+        // 應用程式核心狀態
+        const appState = {
+            markets: {},
+            holdings: [],
+            history: [],
+            activeChartKey: 'taiex',
+            chartColorMode: 'teal', // 'teal' (仿截圖青綠風格) | 'tw' (紅漲綠跌)
+            chartSeriesCache: {},
+            chartHoverIndex: -1,
+            pendingConfirmCallback: null
+        };
+
+        // ================= 格式化與工具函式 =================
+        function deepClone(obj) {
+            return JSON.parse(JSON.stringify(obj));
+        }
+
+        function formatNumber(num, decimals = 2) {
+            const safe = Number.isFinite(Number(num)) ? Number(num) : 0;
+            return safe.toLocaleString('en-US', {
+                minimumFractionDigits: decimals,
+                maximumFractionDigits: decimals
+            });
+        }
+
+        function formatCurrency(num, showSign = false) {
+            const safe = Number.isFinite(Number(num)) ? Math.round(Number(num)) : 0;
+            const sign = showSign ? (safe > 0 ? '+' : safe < 0 ? '-' : '') : (safe < 0 ? '-' : '');
+            return `${sign}$${Math.abs(safe).toLocaleString('en-US')}`;
+        }
+
+        function getTrendMeta(val) {
+            const n = Number(val) || 0;
+            if (n > 0.0001) {
+                return { textClass: 'text-tw-up', bgClass: 'bg-tw-upBg', sign: '+', arrow: '▲' };
+            }
+            if (n < -0.0001) {
+                return { textClass: 'text-tw-down', bgClass: 'bg-tw-downBg', sign: '', arrow: '▼' };
+            }
+            return { textClass: 'text-tw-flat', bgClass: 'bg-tw-flatBg', sign: '', arrow: '─' };
+        }
+
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function getTaipeiNow() {
+            // 取得台灣時間 (UTC+8) 元件
+            const now = new Date();
+            const fmt = new Intl.DateTimeFormat('zh-TW', {
+                timeZone: 'Asia/Taipei',
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: false
+            });
+            const parts = {};
+            fmt.formatToParts(now).forEach((p) => { parts[p.type] = p.value; });
+            const hour = parts.hour === '24' ? '00' : parts.hour;
+            return {
+                dateStr: `${parts.year}/${parts.month}/${parts.day}`,
+                timeStr: `${hour}:${parts.minute}:${parts.second}`,
+                hhmm: `${hour}:${parts.minute}`,
+                hourNum: Number(hour),
+                minuteNum: Number(parts.minute)
+            };
+        }
+
+        function formatChartChineseDate(dateStr) {
+            const months = ['一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月'];
+            const match = String(dateStr || '').match(/(\d{4})\/(\d{1,2})\/(\d{1,2})/);
+            if (!match) return "29 十二月 '26";
+            const yy = match[1].slice(-2);
+            const mIdx = Math.max(0, Math.min(11, Number(match[2]) - 1));
+            const dd = Number(match[3]);
+            return `${dd} ${months[mIdx]} '${yy}`;
+        }
+
+        // ================= 資料讀寫 (LocalStorage) =================
+        function loadData() {
+            try {
+                const savedMarkets = localStorage.getItem(STORAGE_KEYS.MARKETS);
+                appState.markets = savedMarkets ? JSON.parse(savedMarkets) : deepClone(DEFAULT_MARKETS);
+                // 確保三個市場鍵皆完整存在
+                Object.keys(DEFAULT_MARKETS).forEach((k) => {
+                    if (!appState.markets[k]) appState.markets[k] = deepClone(DEFAULT_MARKETS[k]);
+                });
+            } catch (err) {
+                console.warn('讀取市場資料失敗，改用預設資料:', err);
+                appState.markets = deepClone(DEFAULT_MARKETS);
+            }
+
+            try {
+                const savedHoldings = localStorage.getItem(STORAGE_KEYS.HOLDINGS);
+                appState.holdings = savedHoldings ? JSON.parse(savedHoldings) : deepClone(DEFAULT_HOLDINGS);
+                if (!Array.isArray(appState.holdings)) appState.holdings = [];
+            } catch (err) {
+                console.warn('讀取持股資料失敗，改用空清單:', err);
+                appState.holdings = [];
+            }
+
+            try {
+                const savedHistory = localStorage.getItem(STORAGE_KEYS.HISTORY);
+                appState.history = savedHistory ? JSON.parse(savedHistory) : deepClone(DEFAULT_HISTORY);
+                if (!Array.isArray(appState.history)) appState.history = deepClone(DEFAULT_HISTORY);
+            } catch (err) {
+                console.warn('讀取歷史紀錄失敗，改用預設紀錄:', err);
+                appState.history = deepClone(DEFAULT_HISTORY);
+            }
+
+            rebuildAllChartSeries();
+        }
+
+        function saveData() {
+            try {
+                localStorage.setItem(STORAGE_KEYS.MARKETS, JSON.stringify(appState.markets));
+                localStorage.setItem(STORAGE_KEYS.HOLDINGS, JSON.stringify(appState.holdings));
+                localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(appState.history.slice(0, 60)));
+            } catch (err) {
+                console.error('儲存資料至 localStorage 失敗:', err);
+            }
+        }
+
+        // ================= 損益計算核心 =================
+        function calculatePortfolioSummary() {
+            let totalMarketValue = 0;
+            let totalCost = 0;
+            let totalPrevValue = 0;
+            let todayPnL = 0;
+
+            appState.holdings.forEach((h) => {
+                const shares = Number(h.shares) || 0;
+                const cost = Number(h.cost) || 0;
+                const prev = Number(h.prevClose) || 0;
+                const close = Number(h.todayClose) || 0;
+
+                totalMarketValue += shares * close;
+                totalCost += shares * cost;
+                totalPrevValue += shares * prev;
+                todayPnL += (close - prev) * shares;
+            });
+
+            const totalPnL = totalMarketValue - totalCost;
+            const todayPct = totalPrevValue > 0 ? (todayPnL / totalPrevValue) * 100 : 0;
+            const totalPct = totalCost > 0 ? (totalPnL / totalCost) * 100 : 0;
+
+            return {
+                count: appState.holdings.length,
+                totalMarketValue,
+                totalCost,
+                todayPnL,
+                todayPct,
+                totalPnL,
+                totalPct
+            };
+        }
+
+        // ================= 三大市場卡片渲染 =================
+        function renderMarketCards() {
+            const container = document.getElementById('market-cards-grid');
+            if (!container) return;
+
+            const order = ['taiex', 'tx_day', 'tx_night'];
+            container.innerHTML = order.map((key) => {
+                const m = appState.markets[key];
+                const change = m.lastClose - m.prevClose;
+                const changePct = m.prevClose > 0 ? (change / m.prevClose) * 100 : 0;
+                const trend = getTrendMeta(change);
+                const isSelected = appState.activeChartKey === key;
+
+                const ringCls = isSelected
+                    ? 'border-indigo-500/80 ring-1 ring-indigo-500/50 shadow-lg shadow-indigo-500/15'
+                    : 'border-slate-800 hover:border-slate-700';
+
+                const badgeColors = {
+                    taiex: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+                    tx_day: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+                    tx_night: 'bg-purple-500/15 text-purple-300 border-purple-500/30'
+                }[key];
+
+                return `
+                    <div onclick="selectChartMarket('${key}')" class="cursor-pointer bg-slate-900 border ${ringCls} rounded-2xl p-5 transition-all duration-200 flex flex-col justify-between gap-4">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xs font-bold px-2 py-0.5 rounded-md border ${badgeColors}">
+                                        ${escapeHtml(m.closeTimeLabel)} 收盤
+                                    </span>
+                                    <span class="text-xs font-mono text-slate-400">${escapeHtml(m.code)}</span>
+                                </div>
+                                <h3 class="text-base font-bold text-white mt-2">${escapeHtml(m.name)}</h3>
+                            </div>
+                            <button type="button" onclick="event.stopPropagation(); openMarketEditModal('${key}')" title="手動更新收盤點數" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 flex items-center justify-center">
+                                <i class="fa-solid fa-pen-to-square text-xs"></i>
+                            </button>
+                        </div>
+
+                        <div>
+                            <div class="text-3xl font-extrabold tracking-tight tabular-nums ${trend.textClass}">
+                                ${formatNumber(m.lastClose, 2)}
+                            </div>
+                            <div class="flex items-center flex-wrap gap-2 mt-2">
+                                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-xs font-bold tabular-nums ${trend.bgClass} ${trend.textClass}">
+                                    <span>${trend.arrow}</span>
+                                    <span>${trend.sign}${formatNumber(change, 2)}</span>
+                                    <span>(${trend.sign}${formatNumber(changePct, 2)}%)</span>
+                                </span>
+                                <span class="text-xs text-slate-400 tabular-nums">昨收 ${formatNumber(m.prevClose, 2)}</span>
+                            </div>
+                        </div>
+
+                        <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
+                            <span class="truncate">${escapeHtml(m.sessionDesc)}</span>
+                            <span class="font-mono text-slate-300 shrink-0 ml-2">${escapeHtml(m.recordDate)} ${escapeHtml(m.recordTime.slice(0, 5))}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ================= 互動式當日分時走勢面積圖 =================
+        function seededNoise(seed) {
+            const x = Math.sin(seed * 12.9898) * 43758.5453;
+            return x - Math.floor(x);
+        }
+
+        function generateIntradaySeriesForMarket(market) {
+            // 依照各市場真實交易時段產生擬真分時曲線，且終點精準落在 lastClose
+            let startMin = 9 * 60;
+            let totalMins = 273; // 09:00 ~ 13:33 (比照截圖加權收盤顯示)
+            let seedBase = 101;
+
+            if (market.key === 'tx_day') {
+                startMin = 8 * 60 + 45;
+                totalMins = 300; // 08:45 ~ 13:45
+                seedBase = 202;
+            } else if (market.key === 'tx_night') {
+                startMin = 15 * 60;
+                totalMins = 14 * 60; // 15:00 ~ 隔日 05:00
+                seedBase = 303;
+            }
+
+            const stepMin = market.key === 'tx_night' ? 5 : 1;
+            const count = Math.floor(totalMins / stepMin) + 1;
+
+            const prev = Number(market.prevClose) || 38000;
+            const close = Number(market.lastClose) || 38774.44;
+            const diff = close - prev;
+
+            // 參考截圖 2026/12/29 加權走勢形態：開高回測後一路震盪走高至 11:15 見高點，午盤高檔整理尾盤收高
+            const startPrice = prev + diff * 0.42;
+            const rawValues = [];
+
+            for (let i = 0; i < count; i++) {
+                const t = i / Math.max(1, count - 1);
+                let wave = 0;
+                if (market.key === 'taiex') {
+                    // 貼近截圖曲線輪廓：早盤先小蹲再拉升、10:00~11:15 創高、12:00 橫盤、尾盤墊高
+                    wave =
+                        Math.sin(t * Math.PI * 1.15) * 0.48 +
+                        Math.sin(t * Math.PI * 3.4 - 0.8) * 0.16 +
+                        Math.sin(t * Math.PI * 7.5) * 0.06 -
+                        Math.exp(-Math.pow((t - 0.03) / 0.035, 2)) * 0.34 -
+                        Math.exp(-Math.pow((t - 0.15) / 0.025, 2)) * 0.24 +
+                        Math.exp(-Math.pow((t - 0.50) / 0.08, 2)) * 0.32;
+                } else {
+                    wave =
+                        Math.sin(t * Math.PI * 1.4 + seedBase) * 0.36 +
+                        Math.cos(t * Math.PI * 4.2 + seedBase) * 0.14;
+                }
+
+                const microJitter = (seededNoise(seedBase + i * 1.37) - 0.5) * 0.12 +
+                                    (seededNoise(seedBase + i * 3.91) - 0.5) * 0.07;
+                const amp = Math.max(Math.abs(diff) * 0.55, prev * 0.006);
+                const baseline = startPrice + (close - startPrice) * Math.pow(t, 0.72);
+                rawValues.push(baseline + (wave + microJitter) * amp);
+            }
+
+            // 校正終點完全對齊最新收盤點數
+            const finalDelta = close - rawValues[rawValues.length - 1];
+            const points = [];
+            for (let i = 0; i < count; i++) {
+                const t = i / Math.max(1, count - 1);
+                const adjusted = Number((rawValues[i] + finalDelta * Math.pow(t, 1.35)).toFixed(2));
+                const absMin = (startMin + i * stepMin) % (24 * 60);
+                const hh = String(Math.floor(absMin / 60)).padStart(2, '0');
+                const mm = String(absMin % 60).padStart(2, '0');
+                points.push({
+                    time: `${hh}:${mm}`,
+                    isWholeHour: mm === '00',
+                    price: adjusted
+                });
+            }
+
+            // 最後一點強制等於實際收盤
+            points[points.length - 1].price = Number(close.toFixed(2));
+            return points;
+        }
+
+        function rebuildAllChartSeries() {
+            appState.chartSeriesCache = {
+                taiex: generateIntradaySeriesForMarket(appState.markets.taiex),
+                tx_day: generateIntradaySeriesForMarket(appState.markets.tx_day),
+                tx_night: generateIntradaySeriesForMarket(appState.markets.tx_night)
+            };
+        }
+
+        function selectChartMarket(key) {
+            if (!appState.markets[key]) return;
+            appState.activeChartKey = key;
+            appState.chartHoverIndex = -1;
+            renderMarketCards();
+            updateChartHeaderAndTabs();
+            drawIntradayChart();
+        }
+
+        function toggleChartColorMode() {
+            appState.chartColorMode = appState.chartColorMode === 'teal' ? 'tw' : 'teal';
+            const label = document.getElementById('chart-color-label');
+            const btn = document.getElementById('chart-color-btn');
+            if (label && btn) {
+                if (appState.chartColorMode === 'teal') {
+                    label.textContent = '青綠風格';
+                    btn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-teal-300';
+                } else {
+                    label.textContent = '紅漲綠跌';
+                    btn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-rose-300';
+                }
+            }
+            drawIntradayChart();
+        }
+
+        function updateChartHeaderAndTabs() {
+            const m = appState.markets[appState.activeChartKey];
+            const change = m.lastClose - m.prevClose;
+            const changePct = m.prevClose > 0 ? (change / m.prevClose) * 100 : 0;
+            const trend = getTrendMeta(change);
+
+            const titleEl = document.getElementById('chart-title');
+            const badgeEl = document.getElementById('chart-close-badge');
+            if (titleEl) titleEl.textContent = `${m.name} (${m.code}) 當日分時走勢`;
+            if (badgeEl) {
+                badgeEl.textContent = `${formatNumber(m.lastClose, 2)} (${trend.sign}${formatNumber(change, 2)} / ${trend.sign}${formatNumber(changePct, 2)}%)`;
+                badgeEl.className = `text-xs font-semibold px-2.5 py-0.5 rounded-full tabular-nums ${trend.bgClass} ${trend.textClass}`;
+            }
+
+            ['taiex', 'tx_day', 'tx_night'].forEach((k) => {
+                const tab = document.getElementById(`chart-tab-${k}`);
+                if (!tab) return;
+                if (k === appState.activeChartKey) {
+                    tab.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white';
+                } else {
+                    tab.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white';
+                }
+            });
+        }
+
+        function drawRoundedRectPath(ctx, x, y, w, h, r) {
+            const radius = Math.min(r, w / 2, h / 2);
+            ctx.beginPath();
+            ctx.moveTo(x + radius, y);
+            ctx.lineTo(x + w - radius, y);
+            ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+            ctx.lineTo(x + w, y + h - radius);
+            ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+            ctx.lineTo(x + radius, y + h);
+            ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+            ctx.lineTo(x, y + radius);
+            ctx.quadraticCurveTo(x, y, x + radius, y);
+            ctx.closePath();
+        }
+
+        function drawIntradayChart() {
+            const wrapper = document.getElementById('intraday-chart-wrapper');
+            const canvas = document.getElementById('intraday-chart-canvas');
+            if (!wrapper || !canvas) return;
+
+            const rect = wrapper.getBoundingClientRect();
+            if (rect.width <= 0 || rect.height <= 0) return;
+
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const width = rect.width;
+            const height = rect.height;
+            canvas.width = Math.floor(width * dpr);
+            canvas.height = Math.floor(height * dpr);
+
+            const ctx = canvas.getContext('2d');
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            const market = appState.markets[appState.activeChartKey];
+            const series = appState.chartSeriesCache[appState.activeChartKey] || [];
+            if (!market || series.length < 2) return;
+
+            // 清亮白底
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, width, height);
+
+            const padLeft = 14;
+            const padRight = width < 520 ? 72 : 86;
+            const padTop = 22;
+            const padBottom = 34;
+            const plotW = Math.max(40, width - padLeft - padRight);
+            const plotH = Math.max(40, height - padTop - padBottom);
+
+            let minP = Infinity;
+            let maxP = -Infinity;
+            series.forEach((pt) => {
+                if (pt.price < minP) minP = pt.price;
+                if (pt.price > maxP) maxP = pt.price;
+            });
+
+            const rawSpan = Math.max(10, maxP - minP);
+            const yMin = minP - rawSpan * 0.08;
+            const yMax = maxP + rawSpan * 0.08;
+            const ySpan = Math.max(1, yMax - yMin);
+
+            const xAt = (idx) => padLeft + (idx / (series.length - 1)) * plotW;
+            const yAt = (price) => padTop + (1 - (price - yMin) / ySpan) * plotH;
+
+            // 決定線圖配色
+            const isUp = market.lastClose >= market.prevClose;
+            let lineColor = '#089981';
+            let fillTop = 'rgba(8, 153, 129, 0.28)';
+            let fillBottom = 'rgba(8, 153, 129, 0.02)';
+
+            if (appState.chartColorMode === 'tw') {
+                if (isUp) {
+                    lineColor = '#e11d48';
+                    fillTop = 'rgba(225, 29, 72, 0.24)';
+                    fillBottom = 'rgba(225, 29, 72, 0.02)';
+                } else {
+                    lineColor = '#059669';
+                    fillTop = 'rgba(5, 150, 105, 0.24)';
+                    fillBottom = 'rgba(5, 150, 105, 0.02)';
+                }
+            }
+
+            // 1. 繪製極淡水平參考線與右側價格刻度
+            const yTicks = 4;
+            ctx.save();
+            ctx.font = '11px Inter, sans-serif';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+
+            for (let i = 0; i < yTicks; i++) {
+                const ratio = i / (yTicks - 1);
+                const priceVal = yMax - ratio * ySpan;
+                const yy = padTop + ratio * plotH;
+
+                ctx.strokeStyle = 'rgba(226, 232, 240, 0.75)';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(padLeft, yy);
+                ctx.lineTo(padLeft + plotW, yy);
+                ctx.stroke();
+
+                ctx.fillStyle = '#334155';
+                ctx.fillText(formatNumber(priceVal, 2), padLeft + plotW + 10, yy);
+            }
+            ctx.restore();
+
+            // 2. 繪製面積漸層填色
+            const areaGrad = ctx.createLinearGradient(0, padTop, 0, padTop + plotH);
+            areaGrad.addColorStop(0, fillTop);
+            areaGrad.addColorStop(1, fillBottom);
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(xAt(0), padTop + plotH);
+            for (let i = 0; i < series.length; i++) {
+                ctx.lineTo(xAt(i), yAt(series[i].price));
+            }
+            ctx.lineTo(xAt(series.length - 1), padTop + plotH);
+            ctx.closePath();
+            ctx.fillStyle = areaGrad;
+            ctx.fill();
+            ctx.restore();
+
+            // 3. 繪製主折線
+            ctx.save();
+            ctx.beginPath();
+            for (let i = 0; i < series.length; i++) {
+                const px = xAt(i);
+                const py = yAt(series[i].price);
+                if (i === 0) ctx.moveTo(px, py);
+                else ctx.lineTo(px, py);
+            }
+            ctx.strokeStyle = lineColor;
+            ctx.lineWidth = 1.9;
+            ctx.lineJoin = 'round';
+            ctx.stroke();
+            ctx.restore();
+
+            // 4. 繪製底部時間軸（整點粗體）
+            ctx.save();
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+            const tickStep = width < 540 ? Math.ceil(series.length / 5) : Math.ceil(series.length / 11);
+            const drawnIndices = new Set();
+
+            for (let i = 0; i < series.length; i++) {
+                const isFirst = i === 0;
+                const isLast = i === series.length - 1;
+                const isMajor = series[i].isWholeHour && i > 10 && i < series.length - 10;
+                if (isFirst || isLast || isMajor || i % tickStep === 0) {
+                    // 避免標籤過度擁擠重疊
+                    let tooClose = false;
+                    drawnIndices.forEach((prevIdx) => {
+                        if (Math.abs(xAt(prevIdx) - xAt(i)) < 48) tooClose = true;
+                    });
+                    if (tooClose && !isLast) continue;
+
+                    drawnIndices.add(i);
+                    const tx = xAt(i);
+                    ctx.font = (series[i].isWholeHour || isFirst)
+                        ? '700 11px Inter, sans-serif'
+                        : '400 11px Inter, sans-serif';
+                    ctx.fillStyle = (series[i].isWholeHour || isFirst) ? '#0f172a' : '#475569';
+                    ctx.fillText(series[i].time, Math.max(24, Math.min(padLeft + plotW - 14, tx)), padTop + plotH + 10);
+                }
+            }
+            ctx.restore();
+
+            // 5. 最右側最後收盤端點圓點與灰色價格標籤（比照截圖右側 38,774.44 標籤）
+            const lastPt = series[series.length - 1];
+            const lastX = xAt(series.length - 1);
+            const lastY = yAt(lastPt.price);
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(lastX, lastY, 3.6, 0, Math.PI * 2);
+            ctx.fillStyle = '#94a3b8';
+            ctx.fill();
+            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = '#ffffff';
+            ctx.stroke();
+
+            const tagW = padRight - 8;
+            const tagH = 22;
+            const tagX = padLeft + plotW + 5;
+            const tagY = Math.max(padTop, Math.min(padTop + plotH - tagH, lastY - tagH / 2));
+            drawRoundedRectPath(ctx, tagX, tagY, tagW, tagH, 4);
+            ctx.fillStyle = '#b6bec8';
+            ctx.fill();
+
+            ctx.fillStyle = '#0f172a';
+            ctx.font = '600 11px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(formatNumber(lastPt.price, 2), tagX + tagW / 2, tagY + tagH / 2 + 0.5);
+            ctx.restore();
+
+            // 6. 滑鼠 / 觸控十字準線與深色浮動報價卡（仿截圖 38,676.07 深黑圓角卡）
+            if (appState.chartHoverIndex >= 0 && appState.chartHoverIndex < series.length) {
+                const pt = series[appState.chartHoverIndex];
+                const hx = xAt(appState.chartHoverIndex);
+                const hy = yAt(pt.price);
+
+                // 垂直準線
+                ctx.save();
+                ctx.strokeStyle = '#94a3b8';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(hx + 0.5, padTop - 6);
+                ctx.lineTo(hx + 0.5, padTop + plotH);
+                ctx.stroke();
+
+                // 焦點白邊圓點
+                ctx.beginPath();
+                ctx.arc(hx, hy, 5, 0, Math.PI * 2);
+                ctx.fillStyle = lineColor;
+                ctx.fill();
+                ctx.lineWidth = 2.2;
+                ctx.strokeStyle = '#ffffff';
+                ctx.stroke();
+
+                // 深色浮動報價提示框
+                const diffVsPrev = pt.price - market.prevClose;
+                const pctVsPrev = market.prevClose > 0 ? (diffVsPrev / market.prevClose) * 100 : 0;
+                const sign = diffVsPrev > 0 ? '+' : '';
+                const dateLabel = formatChartChineseDate(market.recordDate);
+
+                const boxW = 132;
+                const boxH = 74;
+                let boxX = hx + 12;
+                if (boxX + boxW > padLeft + plotW - 4) {
+                    boxX = hx - boxW - 12;
+                }
+                const boxY = Math.max(padTop + 4, Math.min(padTop + plotH - boxH - 6, padTop + 12));
+
+                ctx.shadowColor = 'rgba(15, 23, 42, 0.28)';
+                ctx.shadowBlur = 12;
+                ctx.shadowOffsetY = 4;
+                drawRoundedRectPath(ctx, boxX, boxY, boxW, boxH, 8);
+                ctx.fillStyle = '#1e222d';
+                ctx.fill();
+                ctx.shadowColor = 'transparent';
+
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'top';
+
+                ctx.fillStyle = '#ffffff';
+                ctx.font = '700 13px Inter, sans-serif';
+                ctx.fillText(formatNumber(pt.price, 2), boxX + boxW / 2, boxY + 10);
+
+                ctx.fillStyle = '#cbd5e1';
+                ctx.font = '400 11px Inter, Noto Sans TC, sans-serif';
+                ctx.fillText(dateLabel, boxX + boxW / 2, boxY + 29);
+
+                ctx.fillStyle = '#94a3b8';
+                ctx.font = '400 10.5px Inter, sans-serif';
+                ctx.fillText(`${pt.time} UTC+8`, boxX + boxW / 2, boxY + 44);
+
+                ctx.fillStyle = diffVsPrev >= 0 ? '#fb7185' : '#34d399';
+                ctx.font = '600 10.5px Inter, sans-serif';
+                ctx.fillText(`${sign}${formatNumber(diffVsPrev, 2)} (${sign}${formatNumber(pctVsPrev, 2)}%)`, boxX + boxW / 2, boxY + 58);
+
+                ctx.restore();
+            }
+        }
+
+        function updateChartHoverFromClientX(clientX) {
+            const canvas = document.getElementById('intraday-chart-canvas');
+            const series = appState.chartSeriesCache[appState.activeChartKey] || [];
+            if (!canvas || series.length < 2) return;
+
+            const rect = canvas.getBoundingClientRect();
+            const padLeft = 14;
+            const padRight = rect.width < 520 ? 72 : 86;
+            const plotW = Math.max(40, rect.width - padLeft - padRight);
+            const relX = clientX - rect.left - padLeft;
+            const ratio = Math.max(0, Math.min(1, relX / plotW));
+            const idx = Math.round(ratio * (series.length - 1));
+
+            if (idx !== appState.chartHoverIndex) {
+                appState.chartHoverIndex = idx;
+                drawIntradayChart();
+            }
+        }
+
+        function initChartEvents() {
+            const canvas = document.getElementById('intraday-chart-canvas');
+            if (!canvas) return;
+
+            canvas.addEventListener('mousemove', (e) => {
+                updateChartHoverFromClientX(e.clientX);
+            });
+            canvas.addEventListener('mouseleave', () => {
+                appState.chartHoverIndex = -1;
+                drawIntradayChart();
+            });
+            canvas.addEventListener('touchstart', (e) => {
+                if (e.touches && e.touches[0]) {
+                    updateChartHoverFromClientX(e.touches[0].clientX);
+                }
+            }, { passive: true });
+            canvas.addEventListener('touchmove', (e) => {
+                if (e.touches && e.touches[0]) {
+                    updateChartHoverFromClientX(e.touches[0].clientX);
+                }
+            }, { passive: true });
+            canvas.addEventListener('touchend', () => {
+                appState.chartHoverIndex = -1;
+                drawIntradayChart();
+            });
+
+            window.addEventListener('resize', () => {
+                drawIntradayChart();
+            });
+        }
+
+        // ================= 個人持股渲染與 CRUD =================
+        function renderHoldings() {
+            const summary = calculatePortfolioSummary();
+
+            const totalValEl = document.getElementById('summary-total-value');
+            const countEl = document.getElementById('summary-holdings-count');
+            const todayPnLEl = document.getElementById('summary-today-pnl');
+            const todayPctEl = document.getElementById('summary-today-pct');
+            const totalPnLEl = document.getElementById('summary-total-pnl');
+            const totalPctEl = document.getElementById('summary-total-pct');
+
+            const todayTrend = getTrendMeta(summary.todayPnL);
+            const totalTrend = getTrendMeta(summary.totalPnL);
+
+            if (totalValEl) totalValEl.textContent = formatCurrency(summary.totalMarketValue);
+            if (countEl) countEl.textContent = `目前共 ${summary.count} 檔持股`;
+
+            if (todayPnLEl) {
+                todayPnLEl.textContent = formatCurrency(summary.todayPnL, true);
+                todayPnLEl.className = `text-xl sm:text-2xl font-extrabold tabular-nums mt-1 ${todayTrend.textClass}`;
+            }
+            if (todayPctEl) {
+                todayPctEl.textContent = `當日報酬率 ${todayTrend.sign}${formatNumber(summary.todayPct, 2)}%`;
+                todayPctEl.className = `text-xs tabular-nums mt-1 ${todayTrend.textClass}`;
+            }
+
+            if (totalPnLEl) {
+                totalPnLEl.textContent = formatCurrency(summary.totalPnL, true);
+                totalPnLEl.className = `text-xl sm:text-2xl font-extrabold tabular-nums mt-1 ${totalTrend.textClass}`;
+            }
+            if (totalPctEl) {
+                totalPctEl.textContent = `總報酬率 ${totalTrend.sign}${formatNumber(summary.totalPct, 2)}%`;
+                totalPctEl.className = `text-xs tabular-nums mt-1 ${totalTrend.textClass}`;
+            }
+
+            const tbody = document.getElementById('holdings-tbody');
+            if (!tbody) return;
+
+            if (appState.holdings.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="7" class="py-12 px-4 text-center">
+                            <div class="inline-flex flex-col items-center gap-2.5 text-slate-400">
+                                <div class="w-12 h-12 rounded-2xl bg-slate-800/80 border border-slate-700 flex items-center justify-center">
+                                    <i class="fa-solid fa-folder-open text-lg text-slate-500"></i>
+                                </div>
+                                <div class="text-sm font-medium text-slate-300">目前尚未建立任何持股</div>
+                                <div class="text-xs text-slate-500">點擊右上方「新增持股」即可開始追蹤每日 13:30 收盤損益</div>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = appState.holdings.map((h) => {
+                const shares = Number(h.shares) || 0;
+                const cost = Number(h.cost) || 0;
+                const prev = Number(h.prevClose) || 0;
+                const close = Number(h.todayClose) || 0;
+
+                const dayPnL = (close - prev) * shares;
+                const dayPct = prev > 0 ? ((close - prev) / prev) * 100 : 0;
+                const accPnL = (close - cost) * shares;
+                const accPct = cost > 0 ? ((close - cost) / cost) * 100 : 0;
+
+                const dayTrend = getTrendMeta(dayPnL);
+                const accTrend = getTrendMeta(accPnL);
+
+                return `
+                    <tr class="hover:bg-slate-800/40 transition-colors">
+                        <td class="py-3.5 px-4">
+                            <div class="font-bold text-white">${escapeHtml(h.name)}</div>
+                            <div class="text-xs font-mono text-slate-400">${escapeHtml(h.symbol)}</div>
+                        </td>
+                        <td class="py-3.5 px-4 text-right font-mono tabular-nums text-slate-200">
+                            ${shares.toLocaleString('en-US')}
+                        </td>
+                        <td class="py-3.5 px-4 text-right font-mono tabular-nums text-slate-300">
+                            ${formatNumber(cost, 2)}
+                        </td>
+                        <td class="py-3.5 px-4 text-right font-mono tabular-nums">
+                            <div class="text-white font-semibold">${formatNumber(close, 2)}</div>
+                            <div class="text-xs text-slate-500">昨收 ${formatNumber(prev, 2)}</div>
+                        </td>
+                        <td class="py-3.5 px-4 text-right font-mono tabular-nums">
+                            <div class="font-bold ${dayTrend.textClass}">${formatCurrency(dayPnL, true)}</div>
+                            <div class="text-xs ${dayTrend.textClass}">${dayTrend.sign}${formatNumber(dayPct, 2)}%</div>
+                        </td>
+                        <td class="py-3.5 px-4 text-right font-mono tabular-nums">
+                            <div class="font-bold ${accTrend.textClass}">${formatCurrency(accPnL, true)}</div>
+                            <div class="text-xs ${accTrend.textClass}">${accTrend.sign}${formatNumber(accPct, 2)}%</div>
+                        </td>
+                        <td class="py-3.5 px-4 text-center">
+                            <div class="inline-flex items-center gap-1.5">
+                                <button type="button" onclick="openHoldingModal('${escapeHtml(h.id)}')" title="編輯持股" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 inline-flex items-center justify-center">
+                                    <i class="fa-solid fa-pen text-xs"></i>
+                                </button>
+                                <button type="button" onclick="deleteHolding('${escapeHtml(h.id)}')" title="刪除持股" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-rose-500/20 hover:text-rose-300 border border-slate-700 hover:border-rose-500/40 text-slate-300 inline-flex items-center justify-center">
+                                    <i class="fa-solid fa-trash-can text-xs"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function openHoldingModal(id = null) {
+            const modal = document.getElementById('holding-modal');
+            const titleEl = document.getElementById('holding-modal-title');
+            const form = document.getElementById('holding-form');
+            if (!modal || !form) return;
+
+            form.reset();
+            if (id) {
+                const target = appState.holdings.find((h) => h.id === id);
+                if (target) {
+                    if (titleEl) titleEl.textContent = '編輯個人持股';
+                    document.getElementById('holding-id').value = target.id;
+                    document.getElementById('holding-symbol').value = target.symbol;
+                    document.getElementById('holding-name').value = target.name;
+                    document.getElementById('holding-shares').value = target.shares;
+                    document.getElementById('holding-cost').value = target.cost;
+                    document.getElementById('holding-prev-close').value = target.prevClose;
+                    document.getElementById('holding-today-close').value = target.todayClose;
+                }
+            } else {
+                if (titleEl) titleEl.textContent = '新增個人持股';
+                document.getElementById('holding-id').value = '';
+            }
+            modal.classList.remove('hidden');
+        }
+
+        function closeHoldingModal() {
+            const modal = document.getElementById('holding-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function saveHolding(event) {
+            event.preventDefault();
+            const id = document.getElementById('holding-id').value.trim();
+            const symbol = document.getElementById('holding-symbol').value.trim().toUpperCase();
+            const name = document.getElementById('holding-name').value.trim();
+            const shares = Number(document.getElementById('holding-shares').value);
+            const cost = Number(document.getElementById('holding-cost').value);
+            const prevClose = Number(document.getElementById('holding-prev-close').value);
+            const todayClose = Number(document.getElementById('holding-today-close').value);
+
+            if (!symbol || !name || !Number.isFinite(shares) || shares <= 0) {
+                showToast('請檢查輸入欄位', '股票代號、名稱與股數為必填且股數須大於 0。', 'warning');
+                return;
+            }
+
+            if (id) {
+                const idx = appState.holdings.findIndex((h) => h.id === id);
+                if (idx >= 0) {
+                    appState.holdings[idx] = { id, symbol, name, shares, cost, prevClose, todayClose };
+                }
+                showToast('已更新持股', `${name} (${symbol}) 資料已儲存。`, 'success');
+            } else {
+                appState.holdings.push({
+                    id: `hold-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+                    symbol,
+                    name,
+                    shares,
+                    cost,
+                    prevClose,
+                    todayClose
+                });
+                showToast('已新增持股', `${name} (${symbol}) 已加入追蹤清單。`, 'success');
+            }
+
+            saveData();
+            renderHoldings();
+            closeHoldingModal();
+        }
+
+        function deleteHolding(id) {
+            const target = appState.holdings.find((h) => h.id === id);
+            if (!target) return;
+            openConfirmModal(
+                '確認刪除持股',
+                `確定要將「${target.name} (${target.symbol})」從持股清單中移除嗎？`,
+                () => {
+                    appState.holdings = appState.holdings.filter((h) => h.id !== id);
+                    saveData();
+                    renderHoldings();
+                    showToast('已移除持股', `${target.name} (${target.symbol}) 已從清單刪除。`, 'info');
+                }
+            );
+        }
+
+        // ================= 歷史紀錄渲染與清除 =================
+        function renderHistory() {
+            const tbody = document.getElementById('history-tbody');
+            if (!tbody) return;
+
+            if (appState.history.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="5" class="py-10 px-4 text-center text-sm text-slate-500">
+                            目前尚無歷史收盤紀錄，點擊上方「模擬收盤」或等待每日排程即可自動記錄。
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = appState.history.map((item) => {
+                const trend = getTrendMeta(item.change);
+                let pnlHtml = '<span class="text-slate-500 text-xs">—</span>';
+                if (item.dailyPnL !== null && item.dailyPnL !== undefined) {
+                    const pTrend = getTrendMeta(item.dailyPnL);
+                    pnlHtml = `<span class="font-bold ${pTrend.textClass}">${formatCurrency(item.dailyPnL, true)}</span>`;
+                }
+
+                return `
+                    <tr class="hover:bg-slate-800/40 transition-colors">
+                        <td class="py-3 px-4 font-mono text-xs text-slate-300 tabular-nums">${escapeHtml(item.timestamp)}</td>
+                        <td class="py-3 px-4">
+                            <span class="font-semibold text-white">${escapeHtml(item.marketName)}</span>
+                            <span class="ml-1.5 text-[11px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">${escapeHtml(item.closeTimeLabel)}</span>
+                        </td>
+                        <td class="py-3 px-4 text-right font-mono font-bold text-white tabular-nums">${formatNumber(item.price, 2)}</td>
+                        <td class="py-3 px-4 text-right font-mono tabular-nums ${trend.textClass}">
+                            ${trend.sign}${formatNumber(item.change, 2)} (${trend.sign}${formatNumber(item.changePct, 2)}%)
+                        </td>
+                        <td class="py-3 px-4 text-right font-mono tabular-nums">${pnlHtml}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function confirmClearHistory() {
+            openConfirmModal(
+                '清除全部歷史紀錄',
+                '確定要清除所有已保存的歷史收盤與損益快照紀錄嗎？（您的持股清單不會受到影響）',
+                () => {
+                    appState.history = [];
+                    saveData();
+                    renderHistory();
+                    showToast('已清除歷史紀錄', '歷史紀錄列表已重置。', 'info');
+                }
+            );
+        }
+
+        // ================= 手動編輯市場收盤與模擬收盤 =================
+        function openMarketEditModal(key) {
+            const m = appState.markets[key];
+            if (!m) return;
+            document.getElementById('market-edit-key').value = key;
+            document.getElementById('market-edit-title').textContent = `更新 ${m.name} (${m.closeTimeLabel}) 收盤數據`;
+            document.getElementById('market-edit-prev').value = m.prevClose;
+            document.getElementById('market-edit-close').value = m.lastClose;
+            document.getElementById('market-edit-date').value = m.recordDate;
+            document.getElementById('market-edit-modal').classList.remove('hidden');
+        }
+
+        function closeMarketEditModal() {
+            const modal = document.getElementById('market-edit-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function saveMarketEdit(event) {
+            event.preventDefault();
+            const key = document.getElementById('market-edit-key').value;
+            const prevClose = Number(document.getElementById('market-edit-prev').value);
+            const lastClose = Number(document.getElementById('market-edit-close').value);
+            const recordDate = document.getElementById('market-edit-date').value.trim() || getTaipeiNow().dateStr;
+
+            const m = appState.markets[key];
+            if (!m || !Number.isFinite(prevClose) || !Number.isFinite(lastClose)) return;
+
+            m.prevClose = prevClose;
+            m.lastClose = lastClose;
+            m.recordDate = recordDate;
+            m.recordTime = `${m.closeTimeLabel}:00`;
+
+            const change = lastClose - prevClose;
+            const changePct = prevClose > 0 ? (change / prevClose) * 100 : 0;
+            const summary = calculatePortfolioSummary();
+
+            appState.history.unshift({
+                id: `hist-${Date.now()}`,
+                timestamp: `${recordDate} ${m.closeTimeLabel}:00`,
+                marketKey: key,
+                marketName: m.name,
+                closeTimeLabel: m.closeTimeLabel,
+                price: lastClose,
+                change,
+                changePct,
+                dailyPnL: key === 'taiex' ? summary.todayPnL : null
+            });
+
+            saveData();
+            rebuildAllChartSeries();
+            renderMarketCards();
+            updateChartHeaderAndTabs();
+            drawIntradayChart();
+            renderHistory();
+            closeMarketEditModal();
+
+            showToast(`已更新 ${m.name}`, `最新收盤點數已儲存為 ${formatNumber(lastClose, 2)}。`, 'success');
+        }
+
+        function restoreDefaultMarkets() {
+            appState.markets = deepClone(DEFAULT_MARKETS);
+            saveData();
+            rebuildAllChartSeries();
+            renderMarketCards();
+            updateChartHeaderAndTabs();
+            drawIntradayChart();
+            showToast('已還原 12/29 最新收盤', '加權指數、台指期日盤與台指期盤後已恢復至 2026/12/29 實際收盤數據。', 'success');
+        }
+
+        function simulateMarketClose(key, isAutoTrigger = false) {
+            const m = appState.markets[key];
+            if (!m) return;
+
+            const nowInfo = getTaipeiNow();
+            // 模擬合理波動（-1.2% ~ +1.5%）
+            const pctMove = (Math.random() * 2.7 - 1.2) / 100;
+            const newClose = Number((m.prevClose * (1 + pctMove)).toFixed(2));
+            m.lastClose = newClose;
+            m.recordDate = nowInfo.dateStr;
+            m.recordTime = `${m.closeTimeLabel}:00`;
+
+            const change = m.lastClose - m.prevClose;
+            const changePct = m.prevClose > 0 ? (change / m.prevClose) * 100 : 0;
+            const summary = calculatePortfolioSummary();
+
+            appState.history.unshift({
+                id: `hist-${Date.now()}`,
+                timestamp: `${nowInfo.dateStr} ${m.closeTimeLabel}:00`,
+                marketKey: key,
+                marketName: m.name,
+                closeTimeLabel: m.closeTimeLabel,
+                price: m.lastClose,
+                change,
+                changePct,
+                dailyPnL: key === 'taiex' ? summary.todayPnL : null
+            });
+
+            appState.activeChartKey = key;
+            saveData();
+            rebuildAllChartSeries();
+            renderMarketCards();
+            updateChartHeaderAndTabs();
+            drawIntradayChart();
+            renderHistory();
+
+            if (key === 'taiex') {
+                triggerDailyPnLNotification(m, summary, isAutoTrigger);
+            } else {
+                const trend = getTrendMeta(change);
+                showToast(
+                    `${m.closeTimeLabel} ${m.name} 已鎖定收盤`,
+                    `最後收盤 ${formatNumber(m.lastClose, 2)}（${trend.sign}${formatNumber(change, 2)} / ${trend.sign}${formatNumber(changePct, 2)}%）`,
+                    'info'
+                );
+            }
+        }
+
+        // ================= 自訂確認視窗 =================
+        function openConfirmModal(title, message, onConfirm) {
+            appState.pendingConfirmCallback = onConfirm;
+            document.getElementById('confirm-modal-title').textContent = title;
+            document.getElementById('confirm-modal-message').textContent = message;
+            document.getElementById('confirm-modal').classList.remove('hidden');
+        }
+
+        function closeConfirmModal() {
+            appState.pendingConfirmCallback = null;
+            document.getElementById('confirm-modal').classList.add('hidden');
+        }
+
+        function executeConfirmModal() {
+            const cb = appState.pendingConfirmCallback;
+            closeConfirmModal();
+            if (typeof cb === 'function') cb();
+        }
+
+        // ================= Toast 訊息與推播通知系統 =================
+        function showToast(title, message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+
+            const styles = {
+                success: { border: 'border-emerald-500/40', icon: 'fa-circle-check text-emerald-400' },
+                warning: { border: 'border-amber-500/40', icon: 'fa-triangle-exclamation text-amber-400' },
+                pnl_up: { border: 'border-rose-500/50', icon: 'fa-bell text-rose-400' },
+                pnl_down: { border: 'border-emerald-500/50', icon: 'fa-bell text-emerald-400' },
+                info: { border: 'border-indigo-500/40', icon: 'fa-circle-info text-indigo-400' }
+            }[type] || { border: 'border-indigo-500/40', icon: 'fa-circle-info text-indigo-400' };
+
+            const id = `toast-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+            const el = document.createElement('div');
+            el.id = id;
+            el.className = `toast-item pointer-events-auto rounded-2xl bg-slate-900/95 backdrop-blur-xl border ${styles.border} shadow-2xl p-4 flex items-start gap-3`;
+            el.innerHTML = `
+                <i class="fa-solid ${styles.icon} text-base mt-0.5 shrink-0"></i>
+                <div class="flex-1 min-w-0">
+                    <div class="text-sm font-bold text-white">${escapeHtml(title)}</div>
+                    <div class="text-xs text-slate-300 mt-1 leading-relaxed">${escapeHtml(message)}</div>
+                </div>
+                <button type="button" onclick="dismissToast('${id}')" aria-label="關閉訊息" class="w-6 h-6 rounded-md text-slate-400 hover:text-white flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-xmark text-xs"></i>
+                </button>
+            `;
+            container.appendChild(el);
+
+            setTimeout(() => dismissToast(id), 5500);
+        }
+
+        function dismissToast(id) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.style.transition = 'opacity 0.25s ease, transform 0.25s ease';
+            el.style.opacity = '0';
+            el.style.transform = 'translateX(20px)';
+            setTimeout(() => el.remove(), 260);
+        }
+
+        function isNotificationEnabled() {
+            return localStorage.getItem(STORAGE_KEYS.NOTIFY_PREF) === 'enabled';
+        }
+
+        async function requestBrowserNotificationPermission() {
+            if (!('Notification' in window)) return 'unsupported';
+            if (Notification.permission === 'granted') return 'granted';
+            if (Notification.permission === 'denied') return 'denied';
+            try {
+                return await Notification.requestPermission();
+            } catch (err) {
+                return 'denied';
+            }
+        }
+
+        function updateNotificationUI() {
+            const enabled = isNotificationEnabled();
+            const dot = document.getElementById('header-notify-dot');
+            if (dot) {
+                dot.className = enabled
+                    ? 'absolute top-2 right-2 w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-slate-900 live-dot'
+                    : 'absolute top-2 right-2 w-2 h-2 rounded-full bg-slate-500 ring-2 ring-slate-900';
+            }
+
+            const toggleBtn = document.getElementById('settings-notify-toggle');
+            const knob = document.getElementById('settings-notify-knob');
+            const statusEl = document.getElementById('settings-notify-status');
+            const iconEl = document.getElementById('settings-notify-icon');
+            const permEl = document.getElementById('settings-browser-perm');
+
+            if (toggleBtn && knob && statusEl && iconEl) {
+                toggleBtn.setAttribute('aria-checked', String(enabled));
+                toggleBtn.className = `relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:ring-offset-slate-900 ${enabled ? 'bg-indigo-600' : 'bg-slate-700'}`;
+                knob.className = `pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${enabled ? 'translate-x-5' : 'translate-x-0'}`;
+
+                if (enabled) {
+                    statusEl.textContent = '已開啟';
+                    statusEl.className = 'inline-flex items-center text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+                    iconEl.className = 'fa-solid fa-bell text-emerald-400';
+                } else {
+                    statusEl.textContent = '已關閉';
+                    statusEl.className = 'inline-flex items-center text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-800 text-slate-400';
+                    iconEl.className = 'fa-solid fa-bell-slash text-slate-500';
+                }
+            }
+
+            if (permEl) {
+                if (!('Notification' in window)) {
+                    permEl.textContent = '（瀏覽器不支援系統推播，將以站內提醒顯示）';
+                } else if (Notification.permission === 'granted') {
+                    permEl.textContent = '（瀏覽器系統推播已授權）';
+                } else if (Notification.permission === 'denied') {
+                    permEl.textContent = '（瀏覽器已封鎖系統推播，將改以站內提醒顯示）';
+                } else {
+                    permEl.textContent = '';
+                }
+            }
+        }
+
+        function checkInitialNotificationPrompt() {
+            const pref = localStorage.getItem(STORAGE_KEYS.NOTIFY_PREF);
+            updateNotificationUI();
+            if (!pref) {
+                const modal = document.getElementById('initial-notify-modal');
+                if (modal) modal.classList.remove('hidden');
+            }
+        }
+
+        async function handleInitialNotifyChoice(allow) {
+            const modal = document.getElementById('initial-notify-modal');
+            if (modal) modal.classList.add('hidden');
+
+            if (allow) {
+                localStorage.setItem(STORAGE_KEYS.NOTIFY_PREF, 'enabled');
+                const perm = await requestBrowserNotificationPermission();
+                updateNotificationUI();
+                showToast(
+                    '已開啟每日 13:30 損益推播',
+                    perm === 'granted'
+                        ? '已取得瀏覽器推播權限，每日 13:30 加權收盤將準時通知您。'
+                        : '已啟用站內即時推播，每日 13:30 加權收盤將立即彈出損益通知。',
+                    'success'
+                );
+            } else {
+                localStorage.setItem(STORAGE_KEYS.NOTIFY_PREF, 'declined');
+                updateNotificationUI();
+                showToast('已略過推播通知', '之後隨時可點擊右上角「設定（齒輪）」重新開啟。', 'info');
+            }
+        }
+
+        function openSettingsModal() {
+            updateNotificationUI();
+            updateBackgroundKBarUI();
+            const modal = document.getElementById('settings-modal');
+            if (modal) modal.classList.remove('hidden');
+        }
+
+        function closeSettingsModal() {
+            const modal = document.getElementById('settings-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        async function toggleNotificationFromSettings() {
+            const nextEnabled = !isNotificationEnabled();
+            if (nextEnabled) {
+                localStorage.setItem(STORAGE_KEYS.NOTIFY_PREF, 'enabled');
+                await requestBrowserNotificationPermission();
+                updateNotificationUI();
+                showToast('已開啟 13:30 收盤損益通知', '每日下午 13:30 加權收盤後將自動推播當日損益。', 'success');
+            } else {
+                localStorage.setItem(STORAGE_KEYS.NOTIFY_PREF, 'declined');
+                updateNotificationUI();
+                showToast('已關閉 13:30 收盤損益通知', '將不再於 13:30 發送推播提醒。', 'info');
+            }
+        }
+
+        function triggerDailyPnLNotification(taiexMarket, summary, isAutoTrigger = false) {
+            const change = taiexMarket.lastClose - taiexMarket.prevClose;
+            const trend = getTrendMeta(change);
+            const pnlTrend = getTrendMeta(summary.todayPnL);
+
+            const title = `股市View・13:30 收盤當日損益通知`;
+            const body = summary.count > 0
+                ? `加權收盤 ${formatNumber(taiexMarket.lastClose, 2)} (${trend.sign}${formatNumber(change, 2)})｜持股 ${summary.count} 檔當日損益：${formatCurrency(summary.todayPnL, true)} (${pnlTrend.sign}${formatNumber(summary.todayPct, 2)}%)`
+                : `加權收盤 ${formatNumber(taiexMarket.lastClose, 2)} (${trend.sign}${formatNumber(change, 2)})｜目前尚未新增持股，當日損益 $0`;
+
+            if (!isNotificationEnabled()) {
+                if (!isAutoTrigger) {
+                    showToast('13:30 加權已更新收盤（推播已關閉）', `${body}（可在右上角設定開啟推播）`, 'info');
+                }
+                return;
+            }
+
+            // 1. 站內即時 Toast 通知
+            showToast(title, body, summary.todayPnL >= 0 ? 'pnl_up' : 'pnl_down');
+
+            // 2. 若瀏覽器已授權系統桌面通知，同步發送
+            if ('Notification' in window && Notification.permission === 'granted') {
+                try {
+                    new Notification(title, { body });
+                } catch (err) {
+                    console.warn('系統桌面推播發送受限，已改以站內通知呈現:', err);
+                }
+            }
+        }
+
+        function sendTestNotification() {
+            const summary = calculatePortfolioSummary();
+            if (!isNotificationEnabled()) {
+                showToast('請先開啟通知開關', '請將上方「每日 13:30 收盤損益通知」切換為開啟後再測試。', 'warning');
+                return;
+            }
+            triggerDailyPnLNotification(appState.markets.taiex, summary, false);
+        }
+
+        // ================= 即時時鐘與自動收盤排程 (13:30 / 13:45 / 05:00) =================
+        function startClockAndScheduler() {
+            const tick = () => {
+                const nowInfo = getTaipeiNow();
+                const dateEl = document.getElementById('live-date');
+                const clockEl = document.getElementById('live-clock');
+                if (dateEl) dateEl.textContent = nowInfo.dateStr;
+                if (clockEl) clockEl.textContent = nowInfo.timeStr;
+
+                // 檢查三個自動鎖定時段（每天每個時段僅自動觸發一次）
+                const schedules = [
+                    { hhmm: '13:30', key: 'taiex' },
+                    { hhmm: '13:45', key: 'tx_day' },
+                    { hhmm: '05:00', key: 'tx_night' }
+                ];
+
+                schedules.forEach((sch) => {
+                    if (nowInfo.hhmm === sch.hhmm) {
+                        const triggerTag = `${nowInfo.dateStr}_${sch.key}_${sch.hhmm}`;
+                        let triggeredMap = {};
+                        try {
+                            triggeredMap = JSON.parse(localStorage.getItem(STORAGE_KEYS.LAST_AUTO_TRIGGER) || '{}');
+                        } catch (e) {
+                            triggeredMap = {};
+                        }
+                        if (!triggeredMap[triggerTag]) {
+                            triggeredMap[triggerTag] = true;
+                            localStorage.setItem(STORAGE_KEYS.LAST_AUTO_TRIGGER, JSON.stringify(triggeredMap));
+                            simulateMarketClose(sch.key, true);
+                        }
+                    }
+                });
+            };
+
+            tick();
+            setInterval(tick, 1000);
+        }
+
+        // ================= 全域按鈕動作反饋 (點擊漣漪 + 星芒迸發 + 彈性回彈) =================
+        function getButtonSparkPalette(btn) {
+            const cls = btn.className || '';
+            if (cls.includes('rose') || cls.includes('red') || cls.includes('tw-up')) {
+                return ['#fda4af', '#f43f5e', '#fde68a', '#ffffff'];
+            }
+            if (cls.includes('emerald') || cls.includes('green') || cls.includes('teal') || cls.includes('tw-down')) {
+                return ['#6ee7b7', '#10b981', '#a7f3d0', '#ffffff'];
+            }
+            if (cls.includes('amber') || cls.includes('yellow')) {
+                return ['#fde68a', '#f59e0b', '#fef3c7', '#ffffff'];
+            }
+            return ['#a5b4fc', '#818cf8', '#fda4af', '#6ee7b7', '#fde68a'];
+        }
+
+        function spawnButtonSparks(clientX, clientY, btn) {
+            const palette = getButtonSparkPalette(btn);
+            const sparkCount = 8;
+
+            for (let i = 0; i < sparkCount; i++) {
+                const spark = document.createElement('span');
+                spark.className = 'btn-click-spark';
+                const angle = (Math.PI * 2 * i) / sparkCount + (Math.random() - 0.5) * 0.45;
+                const dist = 22 + Math.random() * 28;
+                const size = 4 + Math.random() * 4;
+                const color = palette[i % palette.length];
+
+                spark.style.left = `${clientX}px`;
+                spark.style.top = `${clientY}px`;
+                spark.style.width = `${size}px`;
+                spark.style.height = `${size}px`;
+                spark.style.background = color;
+                spark.style.boxShadow = `0 0 10px ${color}, 0 0 4px #ffffff`;
+                spark.style.setProperty('--tx', `${Math.cos(angle) * dist}px`);
+                spark.style.setProperty('--ty', `${Math.sin(angle) * dist}px`);
+
+                document.body.appendChild(spark);
+                spark.addEventListener('animationend', () => spark.remove(), { once: true });
+                setTimeout(() => spark.remove(), 620);
+            }
+        }
+
+        function initButtonFeedback() {
+            // 使用事件委派，讓包含動態渲染的所有按鈕皆享有即時光波、粒子迸發與回彈動畫
+            document.addEventListener('pointerdown', (e) => {
+                const btn = e.target.closest('button');
+                if (!btn || btn.disabled) return;
+
+                const rect = btn.getBoundingClientRect();
+                const cx = (typeof e.clientX === 'number' && e.clientX > 0) ? e.clientX : rect.left + rect.width / 2;
+                const cy = (typeof e.clientY === 'number' && e.clientY > 0) ? e.clientY : rect.top + rect.height / 2;
+
+                // 觸發按鈕點擊微粒星芒迸發
+                spawnButtonSparks(cx, cy, btn);
+
+                if (btn.getAttribute('role') === 'switch') return;
+
+                // 觸發按鈕內部擴散光波漣漪
+                const size = Math.max(rect.width, rect.height) * 0.95;
+                const x = cx - rect.left;
+                const y = cy - rect.top;
+
+                const ripple = document.createElement('span');
+                ripple.className = 'btn-ripple-wave';
+                ripple.style.width = `${size}px`;
+                ripple.style.height = `${size}px`;
+                ripple.style.left = `${x}px`;
+                ripple.style.top = `${y}px`;
+                btn.appendChild(ripple);
+
+                ripple.addEventListener('animationend', () => ripple.remove(), { once: true });
+                setTimeout(() => ripple.remove(), 660);
+            });
+
+            document.addEventListener('click', (e) => {
+                const btn = e.target.closest('button');
+                if (!btn || btn.disabled) return;
+
+                btn.classList.remove('btn-action-pop');
+                // 強制重排以重新觸發彈性回彈動畫
+                void btn.offsetWidth;
+                btn.classList.add('btn-action-pop');
+                setTimeout(() => btn.classList.remove('btn-action-pop'), 400);
+            });
+        }
+
+        // ================= 背景燦爛 K 棒一閃一爍動畫 =================
+        const bgKBarState = {
+            enabled: true,
+            mode: 'vivid', // 'vivid' | 'soft'
+            rafId: null,
+            width: 0,
+            height: 0,
+            candles: [],
+            sparkles: [],
+            bursts: [],
+            scanX: -220,
+            nextScanAt: 0
+        };
+
+        function isBackgroundKBarEnabled() {
+            return localStorage.getItem(STORAGE_KEYS.BG_KBAR_PREF) !== 'disabled';
+        }
+
+        function getBackgroundKBarMode() {
+            return localStorage.getItem(STORAGE_KEYS.BG_KBAR_MODE) === 'soft' ? 'soft' : 'vivid';
+        }
+
+        function setBackgroundKBarMode(mode) {
+            const safeMode = mode === 'soft' ? 'soft' : 'vivid';
+            localStorage.setItem(STORAGE_KEYS.BG_KBAR_MODE, safeMode);
+            bgKBarState.mode = safeMode;
+            updateBackgroundKBarUI();
+            showToast(
+                safeMode === 'vivid' ? '已切換為「燦爛閃耀」模式' : '已切換為「柔和微光」模式',
+                safeMode === 'vivid' ? '強化紅綠霓虹 K 棒閃爍光暈、光波掃描與星芒迸發。' : '已調降背景閃爍強度，呈現沉穩護眼微光。',
+                'info'
+            );
+        }
+
+        function updateBackgroundKBarUI() {
+            const enabled = isBackgroundKBarEnabled();
+            const mode = getBackgroundKBarMode();
+            const layer = document.getElementById('bg-kbar-layer');
+            if (layer) {
+                layer.style.opacity = enabled ? '1' : '0';
+            }
+
+            const toggleBtn = document.getElementById('settings-kbar-toggle');
+            const knob = document.getElementById('settings-kbar-knob');
+            const statusEl = document.getElementById('settings-kbar-status');
+            const iconEl = document.getElementById('settings-kbar-icon');
+            const softBtn = document.getElementById('kbar-mode-soft');
+            const vividBtn = document.getElementById('kbar-mode-vivid');
+
+            if (toggleBtn && knob && statusEl && iconEl) {
+                toggleBtn.setAttribute('aria-checked', String(enabled));
+                toggleBtn.className = `relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:ring-offset-slate-900 ${enabled ? 'bg-indigo-600' : 'bg-slate-700'}`;
+                knob.className = `pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${enabled ? 'translate-x-5' : 'translate-x-0'}`;
+
+                if (enabled) {
+                    statusEl.textContent = mode === 'vivid' ? '已開啟・燦爛閃耀' : '已開啟・柔和微光';
+                    statusEl.className = 'inline-flex items-center text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30';
+                    iconEl.className = 'fa-solid fa-wand-magic-sparkles text-amber-400';
+                } else {
+                    statusEl.textContent = '已關閉';
+                    statusEl.className = 'inline-flex items-center text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-800 text-slate-400';
+                    iconEl.className = 'fa-solid fa-wand-magic-sparkles text-slate-500';
+                }
+            }
+
+            if (softBtn && vividBtn) {
+                const activeCls = 'px-2.5 py-1 text-xs rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/40 font-medium';
+                const inactiveCls = 'px-2.5 py-1 text-xs rounded-md text-slate-400 hover:text-white border border-transparent';
+                softBtn.className = mode === 'soft' ? activeCls : inactiveCls;
+                vividBtn.className = mode === 'vivid' ? activeCls : inactiveCls;
+            }
+        }
+
+        function toggleBackgroundKBarFromSettings() {
+            const nextEnabled = !isBackgroundKBarEnabled();
+            localStorage.setItem(STORAGE_KEYS.BG_KBAR_PREF, nextEnabled ? 'enabled' : 'disabled');
+            bgKBarState.enabled = nextEnabled;
+            updateBackgroundKBarUI();
+
+            if (nextEnabled && !bgKBarState.rafId) {
+                startBackgroundKBarLoop();
+            } else if (!nextEnabled && bgKBarState.rafId) {
+                cancelAnimationFrame(bgKBarState.rafId);
+                bgKBarState.rafId = null;
+            }
+            showToast(
+                nextEnabled ? '已開啟燦爛 K 棒背景' : '已關閉燦爛 K 棒背景',
+                nextEnabled ? '雙層紅綠霓虹 K 棒與星芒閃爍特效已啟動。' : '已切換為純淨深色背景。',
+                'info'
+            );
+        }
+
+        function createKBarEntity(slotIndex, totalSlots, width, height, randomY = true) {
+            const slotW = width / Math.max(1, totalSlots);
+            const isBull = Math.random() < 0.56; // 台灣股市慣例：紅漲、綠跌
+            const isForeground = Math.random() < 0.58;
+            const bodyWidth = isForeground ? (8 + Math.random() * 8) : (5 + Math.random() * 5);
+            const bodyHeight = isForeground ? (34 + Math.random() * 82) : (24 + Math.random() * 56);
+            const upperWick = 14 + Math.random() * 48;
+            const lowerWick = 14 + Math.random() * 48;
+            const depth = isForeground ? (0.8 + Math.random() * 0.55) : (0.35 + Math.random() * 0.35);
+
+            return {
+                x: slotIndex * slotW + slotW * (0.16 + Math.random() * 0.68),
+                y: randomY ? Math.random() * height : height + bodyHeight + lowerWick + 40,
+                vy: -(0.16 + Math.random() * 0.32) * depth,
+                isForeground,
+                bodyWidth,
+                bodyHeight,
+                upperWick,
+                lowerWick,
+                isBull,
+                hollow: Math.random() < 0.2,
+                baseAlpha: isForeground ? (0.24 + Math.random() * 0.26) : (0.12 + Math.random() * 0.14),
+                phase: Math.random() * Math.PI * 2,
+                twinkleSpeed: 0.028 + Math.random() * 0.052,
+                breathPhase: Math.random() * Math.PI * 2,
+                breathSpeed: 0.015 + Math.random() * 0.026,
+                flash: 0,
+                nextFlashAt: performance.now() + 500 + Math.random() * 3400,
+                starSide: Math.random() < 0.5 ? -1 : 1,
+                starAngle: Math.random() * Math.PI
+            };
+        }
+
+        function createSparkleParticle(width, height) {
+            const palette = ['#fda4af', '#6ee7b7', '#fde68a', '#c7d2fe', '#ffffff'];
+            return {
+                x: Math.random() * width,
+                y: Math.random() * height,
+                r: 1.2 + Math.random() * 2.4,
+                vy: -(0.10 + Math.random() * 0.28),
+                vx: (Math.random() - 0.5) * 0.18,
+                phase: Math.random() * Math.PI * 2,
+                speed: 0.032 + Math.random() * 0.06,
+                color: palette[Math.floor(Math.random() * palette.length)]
+            };
+        }
+
+        function spawnKBarFlashBurst(x, y, isBull) {
+            if (bgKBarState.bursts.length > 90) return;
+            const count = bgKBarState.mode === 'vivid' ? 5 : 2;
+            const colors = isBull
+                ? ['#fff1f2', '#fda4af', '#f43f5e', '#fef08a']
+                : ['#ecfdf5', '#6ee7b7', '#10b981', '#fef08a'];
+
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 0.45 + Math.random() * 1.45;
+                bgKBarState.bursts.push({
+                    x,
+                    y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 0.35,
+                    r: 1.2 + Math.random() * 2.2,
+                    life: 1,
+                    decay: 0.02 + Math.random() * 0.022,
+                    color: colors[Math.floor(Math.random() * colors.length)]
+                });
+            }
+        }
+
+        function drawFourPointStar(ctx, cx, cy, outerR, innerR, color, alpha, rotation = 0) {
+            if (alpha <= 0.02 || outerR <= 0.5) return;
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(rotation);
+            ctx.globalAlpha = Math.min(1, alpha);
+            ctx.fillStyle = color;
+            ctx.shadowColor = color;
+            ctx.shadowBlur = outerR * 1.6;
+
+            ctx.beginPath();
+            for (let i = 0; i < 8; i++) {
+                const rad = (i * Math.PI) / 4;
+                const r = i % 2 === 0 ? outerR : innerR;
+                const px = Math.cos(rad) * r;
+                const py = Math.sin(rad) * r;
+                if (i === 0) ctx.moveTo(px, py);
+                else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function resizeBackgroundKBarCanvas() {
+            const canvas = document.getElementById('bg-kbar-canvas');
+            if (!canvas) return;
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const width = window.innerWidth;
+            const height = window.innerHeight;
+
+            bgKBarState.width = width;
+            bgKBarState.height = height;
+            canvas.width = Math.floor(width * dpr);
+            canvas.height = Math.floor(height * dpr);
+
+            const ctx = canvas.getContext('2d');
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            const candleCount = Math.max(22, Math.min(54, Math.floor(width / 30)));
+            bgKBarState.candles = [];
+            for (let i = 0; i < candleCount; i++) {
+                bgKBarState.candles.push(createKBarEntity(i, candleCount, width, height, true));
+            }
+
+            const sparkleCount = Math.max(32, Math.min(80, Math.floor(width / 20)));
+            bgKBarState.sparkles = [];
+            for (let i = 0; i < sparkleCount; i++) {
+                bgKBarState.sparkles.push(createSparkleParticle(width, height));
+            }
+            bgKBarState.bursts = [];
+            bgKBarState.nextScanAt = performance.now() + 1800;
+        }
+
+        function renderBackgroundKBarFrame(now) {
+            if (!bgKBarState.enabled) {
+                bgKBarState.rafId = null;
+                return;
+            }
+
+            const canvas = document.getElementById('bg-kbar-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const { width, height, candles, sparkles, bursts } = bgKBarState;
+            const isVivid = bgKBarState.mode === 'vivid';
+            const vividBoost = isVivid ? 1.0 : 0.56;
+
+            ctx.clearRect(0, 0, width, height);
+
+            // 1. 極淡金融座標格線
+            ctx.save();
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.04)';
+            ctx.lineWidth = 1;
+            const gridStep = 84;
+            for (let x = gridStep; x < width; x += gridStep) {
+                ctx.beginPath();
+                ctx.moveTo(x + 0.5, 0);
+                ctx.lineTo(x + 0.5, height);
+                ctx.stroke();
+            }
+            for (let y = gridStep; y < height; y += gridStep) {
+                ctx.beginPath();
+                ctx.moveTo(0, y + 0.5);
+                ctx.lineTo(width, y + 0.5);
+                ctx.stroke();
+            }
+            ctx.restore();
+
+            // 2. 週期性霓虹光波掃描
+            if (isVivid) {
+                if (now >= bgKBarState.nextScanAt && bgKBarState.scanX < -160) {
+                    bgKBarState.scanX = -140;
+                }
+                if (bgKBarState.scanX >= -140) {
+                    bgKBarState.scanX += Math.max(4.5, width * 0.0048);
+                    const scanGrad = ctx.createLinearGradient(bgKBarState.scanX - 110, 0, bgKBarState.scanX + 40, 0);
+                    scanGrad.addColorStop(0, 'rgba(99, 102, 241, 0)');
+                    scanGrad.addColorStop(0.65, 'rgba(129, 140, 248, 0.06)');
+                    scanGrad.addColorStop(0.9, 'rgba(254, 240, 138, 0.12)');
+                    scanGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+
+                    ctx.save();
+                    ctx.fillStyle = scanGrad;
+                    ctx.fillRect(bgKBarState.scanX - 110, 0, 150, height);
+                    ctx.restore();
+
+                    if (bgKBarState.scanX > width + 180) {
+                        bgKBarState.scanX = -220;
+                        bgKBarState.nextScanAt = now + 5200 + Math.random() * 4000;
+                    }
+                }
+            }
+
+            // 3. 繪製雙層燦爛一閃一爍 K 棒
+            const totalSlots = candles.length;
+            for (let i = 0; i < totalSlots; i++) {
+                const c = candles[i];
+                c.y += c.vy;
+                c.phase += c.twinkleSpeed;
+                c.breathPhase += c.breathSpeed;
+                c.starAngle += 0.025;
+
+                if (now >= c.nextFlashAt) {
+                    c.flash = 1.0;
+                    c.nextFlashAt = now + (isVivid ? 1100 + Math.random() * 3400 : 2200 + Math.random() * 5200);
+                    if (c.isForeground) {
+                        spawnKBarFlashBurst(c.x, c.y, c.isBull);
+                    }
+                }
+
+                if (isVivid && bgKBarState.scanX >= -120 && Math.abs(c.x - bgKBarState.scanX) < 16 && c.flash < 0.72) {
+                    c.flash = 0.95;
+                    if (c.isForeground && Math.random() < 0.55) {
+                        spawnKBarFlashBurst(c.x, c.y, c.isBull);
+                    }
+                }
+
+                if (c.flash > 0) {
+                    c.flash = Math.max(0, c.flash - 0.02);
+                }
+
+                if (c.y + c.bodyHeight / 2 + c.lowerWick < -44) {
+                    candles[i] = createKBarEntity(i, totalSlots, width, height, false);
+                    continue;
+                }
+
+                const rawShimmer = 0.5 + 0.5 * Math.sin(c.phase);
+                const shimmer = Math.pow(rawShimmer, 1.5);
+                const breathScale = 0.90 + 0.18 * Math.sin(c.breathPhase);
+                const currBodyH = c.bodyHeight * breathScale;
+                const halfH = currBodyH / 2;
+                const topY = c.y - halfH;
+                const bottomY = c.y + halfH;
+                const wickTop = topY - c.upperWick;
+                const wickBottom = bottomY + c.lowerWick;
+
+                const intensity = Math.min(1, (c.baseAlpha + shimmer * 0.34 + c.flash * 0.72) * vividBoost);
+                const mainColor = c.isBull ? '#f43f5e' : '#10b981';
+                const brightColor = c.isBull ? '#fda4af' : '#6ee7b7';
+                const glowColor = c.isBull ? 'rgba(244, 63, 94, 0.98)' : 'rgba(16, 185, 129, 0.98)';
+
+                ctx.save();
+                ctx.globalAlpha = intensity;
+                ctx.shadowColor = glowColor;
+                ctx.shadowBlur = (c.isForeground ? 14 : 8) + shimmer * 16 + c.flash * 34;
+
+                // 上下影線
+                ctx.strokeStyle = c.flash > 0.32 ? '#fef08a' : (shimmer > 0.7 ? brightColor : mainColor);
+                ctx.lineWidth = (c.isForeground ? 1.8 : 1.2) + c.flash * 1.1;
+                ctx.beginPath();
+                ctx.moveTo(c.x, wickTop);
+                ctx.lineTo(c.x, wickBottom);
+                ctx.stroke();
+
+                // K 棒實體（垂直流光霓虹漸層）
+                const grad = ctx.createLinearGradient(0, topY, 0, bottomY);
+                if (c.isBull) {
+                    grad.addColorStop(0, c.flash > 0.28 ? '#ffffff' : '#fda4af');
+                    grad.addColorStop(0.45, '#f43f5e');
+                    grad.addColorStop(1, '#be123c');
+                } else {
+                    grad.addColorStop(0, c.flash > 0.28 ? '#ffffff' : '#6ee7b7');
+                    grad.addColorStop(0.45, '#10b981');
+                    grad.addColorStop(1, '#047857');
+                }
+
+                const rectX = c.x - c.bodyWidth / 2;
+                if (c.hollow) {
+                    ctx.fillStyle = c.isBull ? 'rgba(244, 63, 94, 0.18)' : 'rgba(16, 185, 129, 0.18)';
+                    ctx.fillRect(rectX, topY, c.bodyWidth, currBodyH);
+                    ctx.strokeStyle = grad;
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(rectX, topY, c.bodyWidth, currBodyH);
+                } else {
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(rectX, topY, c.bodyWidth, currBodyH);
+
+                    ctx.strokeStyle = c.flash > 0.4 ? '#fef9c3' : brightColor;
+                    ctx.globalAlpha = Math.min(1, intensity * (0.75 + c.flash * 0.45));
+                    ctx.lineWidth = 1.0 + c.flash * 0.8;
+                    ctx.strokeRect(rectX, topY, c.bodyWidth, currBodyH);
+
+                    if (c.flash > 0.22) {
+                        ctx.fillStyle = `rgba(255, 255, 255, ${c.flash * 0.55})`;
+                        ctx.fillRect(rectX + 1.5, topY + 2, Math.max(1, c.bodyWidth - 3), Math.max(2, currBodyH - 4));
+                    }
+                }
+
+                if (c.flash > 0.12) {
+                    const starY = c.starSide < 0 ? wickTop : wickBottom;
+                    const starColor = c.flash > 0.52 ? '#fef08a' : brightColor;
+                    drawFourPointStar(
+                        ctx,
+                        c.x,
+                        starY,
+                        (5 + c.flash * 14) * vividBoost,
+                        (1.4 + c.flash * 2.8) * vividBoost,
+                        starColor,
+                        c.flash * 0.98,
+                        c.starAngle
+                    );
+                    if (c.flash > 0.55 && c.isForeground) {
+                        drawFourPointStar(
+                            ctx,
+                            c.x,
+                            c.y,
+                            (4 + c.flash * 9) * vividBoost,
+                            1.4,
+                            '#ffffff',
+                            c.flash * 0.85,
+                            -c.starAngle * 1.4
+                        );
+                    }
+                }
+                ctx.restore();
+            }
+
+            // 4. 繪製 K 棒閃爍迸發的細碎星塵
+            for (let i = bursts.length - 1; i >= 0; i--) {
+                const b = bursts[i];
+                b.x += b.vx;
+                b.y += b.vy;
+                b.life -= b.decay;
+                if (b.life <= 0) {
+                    bursts.splice(i, 1);
+                    continue;
+                }
+                drawFourPointStar(
+                    ctx,
+                    b.x,
+                    b.y,
+                    b.r * (1.8 + b.life * 2.2),
+                    b.r * 0.45,
+                    b.color,
+                    b.life * vividBoost,
+                    b.life * 2
+                );
+            }
+
+            // 5. 繪製漂浮細碎星芒光點
+            for (let i = 0; i < sparkles.length; i++) {
+                const s = sparkles[i];
+                s.x += s.vx;
+                s.y += s.vy;
+                s.phase += s.speed;
+
+                if (s.y < -12) {
+                    s.y = height + 12;
+                    s.x = Math.random() * width;
+                }
+                if (s.x < -12) s.x = width + 12;
+                if (s.x > width + 12) s.x = -12;
+
+                const twinkle = Math.pow(0.5 + 0.5 * Math.sin(s.phase), 2.2);
+                drawFourPointStar(
+                    ctx,
+                    s.x,
+                    s.y,
+                    s.r * (1.7 + twinkle * 2.8) * vividBoost,
+                    s.r * 0.45,
+                    s.color,
+                    twinkle * 0.88 * vividBoost,
+                    s.phase * 0.35
+                );
+            }
+
+            bgKBarState.rafId = requestAnimationFrame(renderBackgroundKBarFrame);
+        }
+
+        function startBackgroundKBarLoop() {
+            if (bgKBarState.rafId) cancelAnimationFrame(bgKBarState.rafId);
+            bgKBarState.rafId = requestAnimationFrame(renderBackgroundKBarFrame);
+        }
+
+        function initBackgroundKBarCanvas() {
+            bgKBarState.enabled = isBackgroundKBarEnabled();
+            bgKBarState.mode = getBackgroundKBarMode();
+            resizeBackgroundKBarCanvas();
+            updateBackgroundKBarUI();
+
+            window.addEventListener('resize', () => {
+                resizeBackgroundKBarCanvas();
+            });
+
+            if (bgKBarState.enabled) {
+                startBackgroundKBarLoop();
+            }
+        }
+
+        // ================= 初始化應用程式 =================
+        window.addEventListener('load', () => {
+            initTailwindConfig();
+            loadData();
+            renderMarketCards();
+            updateChartHeaderAndTabs();
+            renderHoldings();
+            renderHistory();
+            initChartEvents();
+            drawIntradayChart();
+            startClockAndScheduler();
+            checkInitialNotificationPrompt();
+            initButtonFeedback();
+            initBackgroundKBarCanvas();
+        });
+    </script>
+</body>
+</html>
