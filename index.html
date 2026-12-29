@@ -766,7 +766,7 @@
             <div class="px-5 py-4 border-b border-white/[0.08] flex items-center justify-between">
                 <div>
                     <h3 id="holding-modal-title" class="text-base font-bold text-white">新增持股</h3>
-                    <p class="text-[11px] text-slate-400 mt-0.5">支援台股與美股，輸入代碼即自動辨識名稱與最新收盤價</p>
+                    <p class="text-[11px] text-slate-400 mt-0.5">支援台股（含主動式 ETF）與美股，輸入代碼自動辨識名稱與收盤價</p>
                 </div>
                 <button type="button" onclick="closeHoldingModal()" aria-label="關閉持股視窗" class="w-8 h-8 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-slate-300 flex items-center justify-center">
                     <i class="fa-solid fa-xmark"></i>
@@ -804,7 +804,7 @@
                             type="text"
                             autocomplete="off"
                             required
-                            placeholder="輸入台股 2330 / 0050 或美股 NVDA / SOXX / VOO..."
+                            placeholder="輸入台股 2330 / 00881 / 00991A 或美股 NVDA / SOXX..."
                             oninput="handleHoldingSymbolInput(this.value)"
                             onfocus="handleHoldingSymbolInput(this.value, true)"
                             onkeydown="handleHoldingSymbolKeydown(event)"
@@ -1008,10 +1008,13 @@
             FINNHUB_KEY: 'tw_tracker_finnhub_key_v1',
             LAST_CAL_META: 'tw_tracker_last_cal_meta_v1',
             LAST_AUTO_TRIGGER: 'tw_tracker_last_trigger_v1',
-            US_CATALOG_REV: 'tw_tracker_us_cat_rev_v1'
+            US_CATALOG_REV: 'tw_tracker_us_cat_rev_v1',
+            TW_CATALOG_REV: 'tw_tracker_tw_cat_rev_v1'
         };
 
         const US_CATALOG_REV_TAG = '20261228_r2';
+        const TW_CATALOG_REV_TAG = '20261229_r2';
+        const MIN_TW_BASELINE_DATE = '20261229';
         const DEFAULT_USD_TWD_RATE = 33.02;
 
         // 2026/12/29 最新實際收盤基準數據
@@ -1056,7 +1059,7 @@
 
         const DEFAULT_HOLDINGS = [];
 
-        // 內建台股與熱門 ETF 標的資料庫（已依 2026/12/29 收盤校準並標註 dataDate 防止被前一日舊快照覆蓋）
+        // 內建台股與熱門 ETF（含主動式 ETF）標的資料庫（已依 2026/12/29 收盤校準並標註 dataDate 防止被前一日舊快照覆蓋）
         const TW_STOCK_CATALOG = [
             // 半導體與權值核心
             { symbol: '2330', name: '台積電', sector: '半導體', todayClose: 2140.00, prevClose: 2120.00 },
@@ -1096,7 +1099,7 @@
             { symbol: '2353', name: '宏碁', sector: '品牌PC', todayClose: 41.20, prevClose: 40.65 },
             { symbol: '2324', name: '仁寶', sector: '代工', todayClose: 38.45, prevClose: 37.90 },
 
-            // 熱門市值型 / 高股息 / 債券 ETF（依 2026/12/29 實際收盤校準）
+            // 熱門市值型 / 高股息 / 科技 / 主動式 / 債券 ETF（依 2026/12/29 實際收盤校準）
             { symbol: '0050', name: '元大台灣50', sector: '市值ETF', todayClose: 90.80, prevClose: 88.85 },
             { symbol: '006208', name: '富邦台50', sector: '市值ETF', todayClose: 204.30, prevClose: 199.90 },
             { symbol: '0056', name: '元大高股息', sector: '高息ETF', todayClose: 45.92, prevClose: 45.30 },
@@ -1107,9 +1110,13 @@
             { symbol: '00713', name: '元大台灣高息低波', sector: '低波ETF', todayClose: 58.60, prevClose: 58.10 },
             { symbol: '00915', name: '凱基優選高股息30', sector: '高息ETF', todayClose: 27.85, prevClose: 27.50 },
             { symbol: '00918', name: '大華優利高填息30', sector: '高息ETF', todayClose: 25.40, prevClose: 25.12 },
-            { symbol: '00881', name: '國泰台灣5G+', sector: '科技ETF', todayClose: 29.95, prevClose: 29.35 },
+            { symbol: '00881', name: '國泰台灣科技龍頭', aliases: ['國泰台灣5G+', '5G+', '科技龍頭'], sector: '科技ETF', todayClose: 38.14, prevClose: 37.12 },
             { symbol: '0052', name: '富邦科技', sector: '科技ETF', todayClose: 238.50, prevClose: 233.60 },
             { symbol: '00631L', name: '元大台灣50正2', sector: '槓桿ETF', todayClose: 318.20, prevClose: 304.50 },
+            { symbol: '00991A', name: '主動復華未來50', aliases: ['復華未來50', '未來50'], sector: '主動式ETF', todayClose: 11.47, prevClose: 10.78 },
+            { symbol: '00981A', name: '主動統一台股增長', aliases: ['統一台股增長'], sector: '主動式ETF', todayClose: 20.41, prevClose: 19.37 },
+            { symbol: '00982A', name: '主動群益台灣強棒', aliases: ['群益台灣強棒'], sector: '主動式ETF', todayClose: 15.90, prevClose: 15.20 },
+            { symbol: '00980A', name: '主動野村臺灣優選', aliases: ['野村臺灣優選'], sector: '主動式ETF', todayClose: 16.96, prevClose: 16.17 },
             { symbol: '00679B', name: '元大美債20年', sector: '債券ETF', todayClose: 29.45, prevClose: 29.38 },
             { symbol: '00687B', name: '國泰20年美債', sector: '債券ETF', todayClose: 30.62, prevClose: 30.55 },
 
@@ -1142,7 +1149,7 @@
             { symbol: '1301', name: '台塑', sector: '塑化', todayClose: 59.80, prevClose: 58.30 },
             { symbol: '1216', name: '統一', sector: '食品', todayClose: 83.40, prevClose: 82.80 },
             { symbol: '2912', name: '統一超', sector: '零售', todayClose: 274.50, prevClose: 273.00 }
-        ].map((item) => ({ ...item, market: 'TW', currency: 'TWD', dataDate: '20261229' }));
+        ].map((item) => ({ ...item, market: 'TW', currency: 'TWD', dataDate: MIN_TW_BASELINE_DATE }));
 
         // 內建熱門美股與 ETF 資料庫（全數依 2026/12/28 美東 16:00 實際收盤與分割後股價校準，昨收為 2026/12/24，單位 USD）
         const US_STOCK_CATALOG = [
@@ -1261,13 +1268,15 @@
             isCalibrating: false,
             lastCalMeta: null,
             liveTwMap: new Map(),
+            staleTwMap: new Map(),
             liveQuoteCache: new Map(),
             liveConnectionMode: 'checking',
             quoteLookupSeq: 0,
             quoteDebounceTimer: null,
             lastToastSignature: '',
             lastToastAt: 0,
-            usCatalogMigratedCount: 0
+            usCatalogMigratedCount: 0,
+            twCatalogMigratedCount: 0
         };
 
         // ================= 通用輔助與日期/格式化工具 =================
@@ -1282,6 +1291,20 @@
                 .replace(/>/g, '&gt;')
                 .replace(/"/g, '&quot;')
                 .replace(/'/g, '&#39;');
+        }
+
+        // 統一將全形英數與隱形空白轉為標準半形字串，避免手機注音/全形鍵盤導致查無標的
+        function normalizeTickerInput(raw) {
+            return String(raw || '')
+                .replace(/[\uFF01-\uFF5E]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+                .replace(/\u3000/g, ' ')
+                .replace(/[\u200B-\u200D\uFEFF]/g, '')
+                .trim();
+        }
+
+        // 判斷是否為台股／台股 ETF 代碼（涵蓋 00881、2330、00631L、00991A、00679B 等含尾碼英文字母之 ETF）
+        function isTwTickerPattern(str) {
+            return /^\d{2,6}[A-Za-z]?$/.test(normalizeTickerInput(str));
         }
 
         function formatNumber(num, decimals = 2) {
@@ -1370,6 +1393,15 @@
 
         function getTodayTaipeiCompact() {
             return normalizeDateCompact(getTaipeiNow().dateStr);
+        }
+
+        function getLatestKnownTwDate() {
+            let latest = MIN_TW_BASELINE_DATE;
+            appState.liveTwMap.forEach((rec) => {
+                const d = normalizeDateCompact(rec.dataDate);
+                if (d && d > latest) latest = d;
+            });
+            return latest;
         }
 
         function getTrendMeta(val) {
@@ -1635,32 +1667,59 @@
             return Number.isFinite(num) ? num : NaN;
         }
 
-        // 核心保護：絕不允許較舊日期的快照（如 openapi 12/28）覆蓋較新日期的收盤價（如 12/29）！
-        function upsertLiveTwRecord(record) {
+        // 核心保護：絕不允許較舊日期的快照（如 openapi 12/28）覆蓋或污染 liveTwMap（含未內建的主動式 ETF 如 00991A！）
+        function upsertLiveTwRecord(record, isFromBatch = false) {
             if (!record || !record.symbol || !Number.isFinite(record.todayClose) || record.todayClose <= 0) return false;
+            const symbol = normalizeTickerInput(record.symbol).toUpperCase();
             const incomingDate = normalizeDateCompact(record.dataDate);
-            const normalizedRecord = {
-                ...record,
-                dataDate: incomingDate
-            };
+            const latestFloorDate = getLatestKnownTwDate();
+            const shortDate = formatCompactDateShort(incomingDate);
 
-            const catalogExisting = ALL_STOCK_CATALOG.find((c) => c.market === 'TW' && c.symbol === normalizedRecord.symbol);
-            const liveExisting = appState.liveTwMap.get(normalizedRecord.symbol);
+            const catalogExisting = ALL_STOCK_CATALOG.find((c) => c.market === 'TW' && c.symbol === symbol);
+            const liveExisting = appState.liveTwMap.get(symbol);
 
-            // 若內建校準基準日期較新，拒絕將前一日舊快照寫入 liveTwMap
+            // 若批次回傳的日期早於目前已知最新交易日（例如 OpenAPI 停在 12/28），改存入 staleTwMap 備援，不污染 liveTwMap！
+            const isStaleComparedToFloor = incomingDate && incomingDate < latestFloorDate;
+            if (isFromBatch && isStaleComparedToFloor) {
+                const prevStale = appState.staleTwMap.get(symbol);
+                if (!prevStale || !prevStale.dataDate || incomingDate >= prevStale.dataDate) {
+                    appState.staleTwMap.set(symbol, {
+                        ...record,
+                        symbol,
+                        dataDate: incomingDate,
+                        isLive: false,
+                        isStale: true,
+                        sourceLabel: `證交所舊快照${shortDate ? ` ${shortDate}` : ''}`
+                    });
+                }
+                return false;
+            }
+
             if (catalogExisting && catalogExisting.dataDate && incomingDate && incomingDate < catalogExisting.dataDate) {
                 return false;
             }
-            // 若 liveTwMap 已經有較新日期，拒絕覆蓋
             if (liveExisting && liveExisting.dataDate && incomingDate && incomingDate < liveExisting.dataDate) {
                 return false;
             }
-            // 若現有為同日已驗證即時資料且新資料沒有日期，不覆蓋
             if (liveExisting && liveExisting.dataDate && !incomingDate) {
                 return false;
             }
 
-            appState.liveTwMap.set(normalizedRecord.symbol, normalizedRecord);
+            const normalizedRecord = {
+                ...record,
+                symbol,
+                dataDate: incomingDate,
+                isStale: false,
+                name: (catalogExisting && catalogExisting.name) || record.name || symbol,
+                sector: (catalogExisting && catalogExisting.sector) || record.sector || '台股',
+                aliases: catalogExisting && Array.isArray(catalogExisting.aliases) ? catalogExisting.aliases : (record.aliases || [])
+            };
+
+            appState.liveTwMap.set(symbol, normalizedRecord);
+            // 一旦取得最新日期，移除舊快照備援
+            if (appState.staleTwMap.has(symbol)) {
+                appState.staleTwMap.delete(symbol);
+            }
 
             if (catalogExisting) {
                 const existingDate = normalizeDateCompact(catalogExisting.dataDate);
@@ -1668,17 +1727,18 @@
                     catalogExisting.todayClose = normalizedRecord.todayClose;
                     catalogExisting.prevClose = normalizedRecord.prevClose;
                     catalogExisting.dataDate = incomingDate || existingDate;
-                    if (normalizedRecord.name && catalogExisting.name === catalogExisting.symbol) {
+                    if (!catalogExisting.name && normalizedRecord.name) {
                         catalogExisting.name = normalizedRecord.name;
                     }
                     catalogExisting.isLive = true;
+                    catalogExisting.isStale = false;
                     catalogExisting.sourceLabel = normalizedRecord.sourceLabel;
                 }
             }
             return true;
         }
 
-        // 1A. 證交所當日盤後總表 RWD API（通常比慢半天的 openapi 更快更新為當日最新收盤！）
+        // 1A. 證交所當日盤後總表 RWD API（比慢半天的 openapi 更快更新為當日最新收盤！）
         async function syncTwseRwdClosingPrices() {
             const bust = Math.floor(Date.now() / 60000);
             const url = `https://www.twse.com.tw/rwd/zh/afterTrading/STOCK_DAY_ALL?response=json&_=${bust}`;
@@ -1699,7 +1759,7 @@
             let skippedStale = 0;
             json.data.forEach((row) => {
                 if (!Array.isArray(row)) return;
-                const code = String(row[idxCode] || '').trim().toUpperCase();
+                const code = normalizeTickerInput(row[idxCode]).toUpperCase();
                 const close = parseTwseFloat(row[idxClose]);
                 const change = parseTwseFloat(row[idxChange]);
                 if (!code || !Number.isFinite(close) || close <= 0) return;
@@ -1715,14 +1775,14 @@
                     dataDate,
                     isLive: true,
                     sourceLabel: `證交所盤後${shortDate ? ` ${shortDate}` : ''}`
-                });
+                }, true);
                 if (ok) updated += 1;
                 else skippedStale += 1;
             });
             return { updated, skippedStale, dataDate };
         }
 
-        // 1B. 證交所（TWSE）OpenAPI 備援（嚴格檢查民國日期 Date，防止 12/28 舊快照覆蓋 12/29！）
+        // 1B. 證交所（TWSE）OpenAPI 備援（嚴格隔離前一日舊快照，避免污染 00991A 等未內建標的！）
         async function syncTwseOfficialClosingPrices() {
             const bust = Math.floor(Date.now() / 60000);
             const data = await fetchJsonWithCorsFallback(`https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL?_=${bust}`, 6500, false);
@@ -1734,7 +1794,7 @@
             let skippedStale = 0;
             let latestDate = '';
             data.forEach((row) => {
-                const code = String(row.Code || '').trim().toUpperCase();
+                const code = normalizeTickerInput(row.Code).toUpperCase();
                 const close = parseTwseFloat(row.ClosingPrice);
                 const change = parseTwseFloat(row.Change);
                 const dataDate = normalizeDateCompact(row.Date);
@@ -1753,11 +1813,11 @@
                     dataDate,
                     isLive: true,
                     sourceLabel: `證交所官方${shortDate ? ` ${shortDate}` : ''}`
-                });
+                }, true);
                 if (ok) updated += 1;
                 else skippedStale += 1;
             });
-            return { updated, skippedStale, dataDate: latestDate };
+            return { updated, skippedStale, dataDate: latestDate, isStaleBatch: Boolean(latestDate && latestDate < getLatestKnownTwDate()) };
         }
 
         // 2. 櫃買中心（TPEx）全上櫃個股與債券 ETF 收盤價（含日期保護）
@@ -1772,7 +1832,7 @@
             let skippedStale = 0;
             let latestDate = '';
             data.forEach((row) => {
-                const code = String(row.SecuritiesCompanyCode || row.Code || '').trim().toUpperCase();
+                const code = normalizeTickerInput(row.SecuritiesCompanyCode || row.Code).toUpperCase();
                 const close = parseTwseFloat(row.Close);
                 const change = parseTwseFloat(row.Change);
                 const dataDate = normalizeDateCompact(row.Date);
@@ -1791,7 +1851,7 @@
                     dataDate,
                     isLive: true,
                     sourceLabel: `櫃買官方${shortDate ? ` ${shortDate}` : ''}`
-                });
+                }, true);
                 if (ok) updated += 1;
                 else skippedStale += 1;
             });
@@ -1805,7 +1865,7 @@
             const json = await fetchJsonWithCorsFallback(url, 5500, true);
             const arr = json && Array.isArray(json.msgArray) ? json.msgArray : [];
             for (const item of arr) {
-                if (!item || String(item.c || '').toUpperCase() !== symbol) continue;
+                if (!item || normalizeTickerInput(item.c).toUpperCase() !== symbol) continue;
                 let close = parseTwseFloat(item.z);
                 if (!Number.isFinite(close) || close <= 0) {
                     close = parseTwseFloat(item.pz);
@@ -1827,42 +1887,73 @@
                     prevClose,
                     dataDate,
                     isLive: true,
+                    isStale: false,
                     sourceLabel: `證交所即時${shortDate ? ` ${shortDate}` : ''}`
                 };
             }
             return null;
         }
 
-        // 3B. Yahoo Finance 單一標的即時／收盤查詢（含交易日期轉換，支援任意台股 .TW / .TWO 與美股）
+        // 3B. Yahoo Finance 單一標的即時／收盤查詢（雙節點備援 + 以實際有效 K 棒日期精準配對昨收）
         async function fetchYahooQuote(yahooSymbol) {
             const bust = Math.floor(Date.now() / 60000);
-            const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSymbol)}?interval=1d&range=5d&_=${bust}`;
-            const json = await fetchJsonWithCorsFallback(url, 5500, true);
-            const result = json && json.chart && Array.isArray(json.chart.result) ? json.chart.result[0] : null;
+            const hosts = ['query1.finance.yahoo.com', 'query2.finance.yahoo.com'];
+            let result = null;
+
+            for (const host of hosts) {
+                try {
+                    const url = `https://${host}/v8/finance/chart/${encodeURIComponent(yahooSymbol)}?interval=1d&range=5d&_=${bust}`;
+                    const json = await fetchJsonWithCorsFallback(url, 5500, true);
+                    const candidate = json && json.chart && Array.isArray(json.chart.result) ? json.chart.result[0] : null;
+                    if (candidate && candidate.meta) {
+                        result = candidate;
+                        break;
+                    }
+                } catch (e) {}
+            }
+
             if (!result || !result.meta) return null;
 
             const meta = result.meta;
-            const closes = (result.indicators && result.indicators.quote && result.indicators.quote[0] && result.indicators.quote[0].close)
-                ? result.indicators.quote[0].close.filter((v) => Number.isFinite(Number(v)) && Number(v) > 0)
+            const rawTimestamps = Array.isArray(result.timestamp) ? result.timestamp : [];
+            const rawCloses = (result.indicators && result.indicators.quote && result.indicators.quote[0] && Array.isArray(result.indicators.quote[0].close))
+                ? result.indicators.quote[0].close
                 : [];
 
+            const bars = [];
+            for (let i = 0; i < rawCloses.length; i++) {
+                const c = Number(rawCloses[i]);
+                if (!Number.isFinite(c) || c <= 0) continue;
+                const d = rawTimestamps[i] ? unixSecondsToTaipeiCompact(rawTimestamps[i]) : '';
+                bars.push({ date: d, close: c });
+            }
+
             let todayClose = Number(meta.regularMarketPrice);
+            let dataDate = unixSecondsToTaipeiCompact(meta.regularMarketTime);
             if (!Number.isFinite(todayClose) || todayClose <= 0) {
-                todayClose = closes.length > 0 ? Number(closes[closes.length - 1]) : NaN;
+                if (bars.length > 0) {
+                    const lastBar = bars[bars.length - 1];
+                    todayClose = lastBar.close;
+                    if (lastBar.date) dataDate = lastBar.date;
+                }
             }
             if (!Number.isFinite(todayClose) || todayClose <= 0) return null;
 
             let prevClose = Number(meta.previousClose || meta.chartPreviousClose);
-            if (closes.length >= 2) {
-                const lastBar = Number(closes[closes.length - 1]);
-                const prevBar = Number(closes[closes.length - 2]);
-                if (Math.abs(lastBar - todayClose) < 0.005 && Number.isFinite(prevBar) && prevBar > 0) {
-                    prevClose = prevBar;
+            if (bars.length >= 1) {
+                const lastBar = bars[bars.length - 1];
+                if (dataDate && lastBar.date && lastBar.date < dataDate) {
+                    prevClose = lastBar.close;
+                } else if (bars.length >= 2) {
+                    const prevBar = bars[bars.length - 2];
+                    const tol = Math.max(0.02, todayClose * 0.0005);
+                    if (Math.abs(lastBar.close - todayClose) <= tol && prevBar.close > 0) {
+                        prevClose = prevBar.close;
+                    }
                 }
             }
             if (!Number.isFinite(prevClose) || prevClose <= 0) prevClose = todayClose;
 
-            const dataDate = unixSecondsToTaipeiCompact(meta.regularMarketTime);
             return {
                 name: String(meta.longName || meta.shortName || yahooSymbol).trim(),
                 todayClose: Number(todayClose.toFixed(2)),
@@ -1873,27 +1964,31 @@
             };
         }
 
-        // 4. 任一標的即時精準查詢引擎（以日期最新者為準，避免舊快照覆蓋當日收盤！）
-        async function fetchLiveQuoteForSymbol(rawSymbol, preferredMarket = 'TW') {
-            const symbol = String(rawSymbol || '').trim().toUpperCase();
+        // 4. 任一標的即時精準查詢引擎（以日期最新者為準，杜絕舊快照覆蓋當日收盤！）
+        async function fetchLiveQuoteForSymbol(rawSymbol, preferredMarket = 'TW', forceRefresh = false) {
+            const symbol = normalizeTickerInput(rawSymbol).toUpperCase();
             if (!symbol) return null;
 
-            const isLikelyUS = preferredMarket === 'US' || /^[A-Z][A-Z0-9.\-]*$/.test(symbol);
+            const isTwFormat = isTwTickerPattern(symbol);
+            const isLikelyUS = !isTwFormat && (preferredMarket === 'US' || /^[A-Z][A-Z0-9.\-]*$/.test(symbol));
             const market = isLikelyUS ? 'US' : 'TW';
             const cacheKey = `${market}:${symbol}`;
 
-            const cached = appState.liveQuoteCache.get(cacheKey);
-            if (cached && (Date.now() - cached.fetchedAt < 180000)) {
-                return cached.data;
+            if (!forceRefresh) {
+                const cached = appState.liveQuoteCache.get(cacheKey);
+                if (cached && (Date.now() - cached.fetchedAt < 180000)) {
+                    return cached.data;
+                }
             }
 
             const todayCompact = getTodayTaipeiCompact();
-            const catalogRef = ALL_STOCK_CATALOG.find((c) => c.symbol === symbol);
+            const catalogRef = ALL_STOCK_CATALOG.find((c) => c.symbol === symbol && c.market === market) ||
+                ALL_STOCK_CATALOG.find((c) => c.symbol === symbol);
 
             if (market === 'TW') {
                 const candidates = [];
                 const twOfficial = appState.liveTwMap.get(symbol);
-                if (twOfficial) {
+                if (twOfficial && !twOfficial.isStale) {
                     candidates.push({
                         ...twOfficial,
                         name: (catalogRef && catalogRef.name) || twOfficial.name,
@@ -1901,29 +1996,30 @@
                     });
                 }
 
-                // 若已有今日最新且即時的官方資料，直接返回
-                const alreadyFreshToday = candidates.find((c) => c.isLive && c.dataDate && c.dataDate >= todayCompact);
-                if (alreadyFreshToday) {
-                    appState.liveQuoteCache.set(cacheKey, { fetchedAt: Date.now(), data: alreadyFreshToday });
-                    return alreadyFreshToday;
+                // 若非強制重新查價且已有今日最新即時官方資料，直接返回
+                if (!forceRefresh) {
+                    const alreadyFreshToday = candidates.find((c) => c.isLive && c.dataDate && c.dataDate >= todayCompact);
+                    if (alreadyFreshToday) {
+                        appState.liveQuoteCache.set(cacheKey, { fetchedAt: Date.now(), data: alreadyFreshToday });
+                        return alreadyFreshToday;
+                    }
                 }
 
                 // 優先查證交所 MIS 即時行情（當日 13:30 最後收盤最即時）
                 try {
                     const mis = await fetchTwseMisQuote(symbol);
                     if (mis) {
-                        const merged = {
+                        candidates.push({
                             ...mis,
                             name: (catalogRef && catalogRef.name) || mis.name,
                             sector: (catalogRef && catalogRef.sector) || mis.sector
-                        };
-                        candidates.push(merged);
+                        });
                     }
                 } catch (e) {}
 
-                // 若尚未取得今日最新日期，再試 Yahoo Finance (.TW / .TWO)
+                // 若尚未取得今日最新日期（或強制刷新），再查 Yahoo Finance (.TW / .TWO) 雙節點
                 const hasTodayAfterMis = candidates.some((c) => c.isLive && c.dataDate && c.dataDate >= todayCompact);
-                if (!hasTodayAfterMis) {
+                if (forceRefresh || !hasTodayAfterMis) {
                     for (const suffix of ['.TW', '.TWO']) {
                         try {
                             const yq = await fetchYahooQuote(`${symbol}${suffix}`);
@@ -1939,6 +2035,7 @@
                                     prevClose: yq.prevClose,
                                     dataDate: yq.dataDate,
                                     isLive: true,
+                                    isStale: false,
                                     sourceLabel: `Yahoo 即時${shortDate ? ` ${shortDate}` : ''}`
                                 });
                                 break;
@@ -1947,9 +2044,16 @@
                     }
                 }
 
-                if (candidates.length === 0) return null;
+                if (candidates.length === 0) {
+                    // 若完全無法連網且無內建基準，最後才退回 staleTwMap 並明確標記為舊快照
+                    if (!catalogRef) {
+                        const staleFallback = appState.staleTwMap.get(symbol);
+                        if (staleFallback) return staleFallback;
+                    }
+                    return null;
+                }
 
-                // 嚴格挑選日期最新者（若無更新則保留 catalogRef 較新基準）
+                // 嚴格挑選日期最新者
                 candidates.sort((a, b) => {
                     const da = normalizeDateCompact(a.dataDate);
                     const db = normalizeDateCompact(b.dataDate);
@@ -1958,11 +2062,12 @@
                 });
 
                 const best = candidates[0];
-                if (catalogRef && normalizeDateCompact(catalogRef.dataDate) > normalizeDateCompact(best.dataDate)) {
+                const bestDate = normalizeDateCompact(best.dataDate);
+                if (catalogRef && normalizeDateCompact(catalogRef.dataDate) > bestDate) {
                     return null; // 讓前端保留較新的 12/29 校準基準
                 }
 
-                upsertLiveTwRecord(best);
+                upsertLiveTwRecord(best, false);
                 appState.liveQuoteCache.set(cacheKey, { fetchedAt: Date.now(), data: best });
                 return best;
             }
@@ -1988,6 +2093,7 @@
                             dataDate,
                             note: catalogRef && catalogRef.note ? catalogRef.note : '',
                             isLive: true,
+                            isStale: false,
                             sourceLabel: `Finnhub 即時${shortDate ? ` ${shortDate}` : ''}`
                         };
                         if (catalogRef && (!catalogRef.dataDate || !dataDate || dataDate >= catalogRef.dataDate)) {
@@ -2019,6 +2125,7 @@
                         dataDate: yq.dataDate,
                         note: catalogRef && catalogRef.note ? catalogRef.note : '',
                         isLive: true,
+                        isStale: false,
                         sourceLabel: `Yahoo 美股${shortDate ? ` ${shortDate}` : ''}`
                     };
                     if (catalogRef && (!catalogRef.dataDate || !yq.dataDate || yq.dataDate >= catalogRef.dataDate)) {
@@ -2038,7 +2145,7 @@
         async function syncUsLiveClosingPrices() {
             const usSymbols = new Set();
             appState.holdings.forEach((h) => {
-                if ((h.market || 'TW') === 'US') usSymbols.add(String(h.symbol || '').toUpperCase());
+                if ((h.market || 'TW') === 'US') usSymbols.add(normalizeTickerInput(h.symbol).toUpperCase());
             });
             ['NVDA', 'AAPL', 'MSFT', 'TSLA', 'VOO', 'QQQ', 'SOXX', 'SMH', 'TSM'].forEach((s) => usSymbols.add(s));
 
@@ -2050,7 +2157,7 @@
                 if (live) {
                     updatedCount += 1;
                     appState.holdings.forEach((h) => {
-                        if ((h.market || 'TW') === 'US' && String(h.symbol || '').toUpperCase() === sym) {
+                        if ((h.market || 'TW') === 'US' && normalizeTickerInput(h.symbol).toUpperCase() === sym) {
                             const hDate = normalizeDateCompact(h.quoteDate);
                             if (!hDate || !live.dataDate || live.dataDate >= hDate) {
                                 h.todayClose = live.todayClose;
@@ -2083,9 +2190,9 @@
             appState.holdings.forEach((h) => {
                 const mkt = h.market || 'TW';
                 if (scope !== 'all' && mkt !== scope) return;
-                const sym = String(h.symbol || '').toUpperCase();
+                const sym = normalizeTickerInput(h.symbol).toUpperCase();
                 const found = (mkt === 'TW' && appState.liveTwMap.get(sym)) || findStockBySymbolExact(sym);
-                if (found) {
+                if (found && !found.isStale) {
                     const hDate = normalizeDateCompact(h.quoteDate);
                     const fDate = normalizeDateCompact(found.dataDate);
                     if (!hDate || !fDate || fDate >= hDate) {
@@ -2132,7 +2239,7 @@
                     twStaleSkipped += tpexRes.value.skippedStale;
                 }
 
-                // 若 RWD 尚未更新或失敗，再嘗試 OpenAPI（同樣受日期保護，不會覆蓋較新 12/29）
+                // 若 RWD 尚未更新或失敗，再嘗試 OpenAPI（舊快照會被隔離在 staleTwMap，絕不覆蓋 12/29！）
                 let openApiCnt = 0;
                 if (rwdCnt === 0) {
                     try {
@@ -2144,13 +2251,13 @@
 
                 twOnlineTotal = rwdCnt + openApiCnt + tpexCnt;
 
-                // 針對使用者已建立的台股部位，額外走 MIS / Yahoo 確保取得最新當日價
+                // 針對使用者已建立的台股部位，額外走 MIS / Yahoo 確保取得最新當日價（包含主動式 ETF 如 00991A！）
                 let singleTwSynced = 0;
                 const twHoldings = appState.holdings.filter((h) => (h.market || 'TW') === 'TW');
                 if (twHoldings.length > 0) {
                     await Promise.all(twHoldings.map(async (h) => {
-                        const live = await fetchLiveQuoteForSymbol(h.symbol, 'TW');
-                        if (live) {
+                        const live = await fetchLiveQuoteForSymbol(h.symbol, 'TW', false);
+                        if (live && !live.isStale) {
                             const hDate = normalizeDateCompact(h.quoteDate);
                             if (!hDate || !live.dataDate || live.dataDate >= hDate) {
                                 h.todayClose = live.todayClose;
@@ -2245,16 +2352,56 @@
                 appState.holdings = savedHoldings ? JSON.parse(savedHoldings) : deepClone(DEFAULT_HOLDINGS);
                 if (!Array.isArray(appState.holdings)) appState.holdings = [];
                 appState.holdings = appState.holdings.map((h) => {
-                    const inferredUS = h.market === 'US' || h.currency === 'USD' || /^[A-Z][A-Z0-9.\-]*$/.test(String(h.symbol || ''));
+                    const cleanSym = normalizeTickerInput(h.symbol).toUpperCase();
+                    const isTw = isTwTickerPattern(cleanSym);
+                    const inferredUS = !isTw && (h.market === 'US' || h.currency === 'USD' || /^[A-Z][A-Z0-9.\-]*$/.test(cleanSym));
                     return {
                         ...h,
-                        market: h.market || (inferredUS ? 'US' : 'TW'),
-                        currency: h.currency || (inferredUS ? 'USD' : 'TWD')
+                        symbol: cleanSym,
+                        market: inferredUS ? 'US' : 'TW',
+                        currency: inferredUS ? 'USD' : 'TWD'
                     };
                 });
             } catch (err) {
                 appState.holdings = [];
             }
+
+            // 一次性遷移：將先前儲存在 LocalStorage 的舊台股／主動式 ETF（如 00881 舊價與舊名、00991A 12/28 舊價）自動刷新至 12/29
+            try {
+                const currentTwRev = localStorage.getItem(STORAGE_KEYS.TW_CATALOG_REV);
+                if (currentTwRev !== TW_CATALOG_REV_TAG) {
+                    const priorityUpgradeSymbols = new Set(['00881', '00991A', '00981A', '00982A', '00980A']);
+                    let twMigrated = 0;
+                    appState.holdings.forEach((h) => {
+                        if ((h.market || 'TW') !== 'TW') return;
+                        const sym = normalizeTickerInput(h.symbol).toUpperCase();
+                        const ref = TW_STOCK_CATALOG.find((c) => c.symbol === sym);
+                        if (!ref) return;
+                        const hDate = normalizeDateCompact(h.quoteDate);
+                        const shouldUpgradePrice = priorityUpgradeSymbols.has(sym)
+                            ? (!hDate || hDate <= MIN_TW_BASELINE_DATE)
+                            : (!hDate || hDate < MIN_TW_BASELINE_DATE);
+
+                        let touched = false;
+                        if (shouldUpgradePrice && (Math.abs(Number(h.todayClose) - ref.todayClose) > 0.005 || Math.abs(Number(h.prevClose) - ref.prevClose) > 0.005)) {
+                            h.todayClose = ref.todayClose;
+                            h.prevClose = ref.prevClose;
+                            h.quoteDate = ref.dataDate;
+                            touched = true;
+                        }
+                        if (sym === '00881' && (h.name === '國泰台灣5G+' || h.name === '00881')) {
+                            h.name = ref.name;
+                            touched = true;
+                        }
+                        if (touched) twMigrated += 1;
+                    });
+                    appState.twCatalogMigratedCount = twMigrated;
+                    localStorage.setItem(STORAGE_KEYS.TW_CATALOG_REV, TW_CATALOG_REV_TAG);
+                    if (twMigrated > 0) {
+                        localStorage.setItem(STORAGE_KEYS.HOLDINGS, JSON.stringify(appState.holdings));
+                    }
+                }
+            } catch (err) {}
 
             // 一次性遷移：將先前儲存在 LocalStorage 的舊美股收盤價（如分割前 SOXX 348.90）自動刷新為 12/28 正確校準價
             try {
@@ -2263,7 +2410,7 @@
                     let migrated = 0;
                     appState.holdings.forEach((h) => {
                         if ((h.market || 'TW') !== 'US') return;
-                        const sym = String(h.symbol || '').toUpperCase();
+                        const sym = normalizeTickerInput(h.symbol).toUpperCase();
                         const ref = US_STOCK_CATALOG.find((c) => c.symbol === sym);
                         if (!ref) return;
                         const hDate = normalizeDateCompact(h.quoteDate);
@@ -3038,7 +3185,7 @@
                     : (appState.holdingFilter === 'US' ? '目前尚未建立任何美股持股' : '目前尚未建立任何台股持股');
                 const emptySub = appState.holdingFilter === 'US'
                     ? '點擊右上方「新增持股」並切換美股，輸入 NVDA、AAPL、SOXX、VOO 等代號即可快速記錄'
-                    : '點擊右上方「新增持股」即可支援台股與美股部位追蹤';
+                    : '點擊右上方「新增持股」即可支援台股（如 00881、00991A）與美股部位追蹤';
 
                 tbody.innerHTML = `
                     <tr>
@@ -3187,7 +3334,7 @@
                 if (costLabel) costLabel.textContent = '平均成本價 (USD) *';
                 if (customCloseLabel) customCloseLabel.textContent = '最新收盤價 (USD) *';
             } else {
-                if (symInput) symInput.placeholder = '輸入台股代碼或名稱，例如 2330、0050、鴻海...';
+                if (symInput) symInput.placeholder = '輸入台股代碼或名稱，例如 2330、00881、00991A...';
                 if (sharesInput) {
                     sharesInput.min = '1';
                     sharesInput.step = '1';
@@ -3202,7 +3349,7 @@
             renderQuickSharesButtons(safeMarket);
 
             if (!skipSearchRefresh && symInput) {
-                const currentVal = symInput.value.trim();
+                const currentVal = normalizeTickerInput(symInput.value);
                 if (!currentVal) {
                     renderStockSuggestions(searchStockCatalog('', safeMarket));
                 }
@@ -3211,10 +3358,14 @@
         }
 
         function findStockBySymbolExact(rawInput) {
-            const q = String(rawInput || '').trim().toUpperCase();
+            const q = normalizeTickerInput(rawInput).toUpperCase();
             if (!q) return null;
             const liveHit = appState.liveTwMap.get(q);
-            const catalogHit = ALL_STOCK_CATALOG.find((s) => s.symbol === q || s.name.toUpperCase() === q) || null;
+            const catalogHit = ALL_STOCK_CATALOG.find((s) =>
+                s.symbol === q ||
+                s.name.toUpperCase() === q ||
+                (Array.isArray(s.aliases) && s.aliases.some((a) => String(a).toUpperCase() === q))
+            ) || null;
             if (liveHit && catalogHit) {
                 const lDate = normalizeDateCompact(liveHit.dataDate);
                 const cDate = normalizeDateCompact(catalogHit.dataDate);
@@ -3223,18 +3374,21 @@
                     ...liveHit,
                     name: catalogHit.name || liveHit.name,
                     sector: catalogHit.sector || liveHit.sector,
+                    aliases: catalogHit.aliases || [],
                     note: catalogHit.note || ''
                 };
             }
-            return liveHit || catalogHit;
+            if (liveHit) return liveHit;
+            if (catalogHit) return catalogHit;
+            return null;
         }
 
         function searchStockCatalog(rawQuery, preferredMarket = appState.modalMarket) {
-            const q = String(rawQuery || '').trim().toUpperCase();
+            const q = normalizeTickerInput(rawQuery).toUpperCase();
             if (!q) {
                 const featured = preferredMarket === 'US'
                     ? ['NVDA', 'AAPL', 'MSFT', 'TSLA', 'SOXX', 'SMH', 'VOO', 'QQQ']
-                    : ['2330', '0050', '2317', '2454', '0056', '00878', '00919', '006208'];
+                    : ['2330', '0050', '00881', '00991A', '0056', '00878', '00919', '006208'];
                 return featured.map((sym) => findStockBySymbolExact(sym)).filter(Boolean);
             }
 
@@ -3247,11 +3401,14 @@
 
                 const sym = s.symbol.toUpperCase();
                 const nm = String(s.name || '').toUpperCase();
+                const aliases = Array.isArray(s.aliases) ? s.aliases.map((a) => String(a).toUpperCase()) : [];
                 let score = 0;
                 if (sym === q) score = 100;
                 else if (sym.startsWith(q)) score = 80;
                 else if (nm === q) score = 75;
+                else if (aliases.some((a) => a === q)) score = 72;
                 else if (nm.startsWith(q)) score = 60;
+                else if (aliases.some((a) => a.includes(q))) score = 55;
                 else if (sym.includes(q)) score = 40;
                 else if (nm.includes(q)) score = 30;
                 if (score > 0) {
@@ -3444,16 +3601,14 @@
                 document.getElementById('auto-quote-price').textContent = `${prefix}${formatNumber(useToday, 2)}`;
 
                 const sourceEl = document.getElementById('auto-quote-source-label');
-                const todayCompact = getTodayTaipeiCompact();
-                if (stock.isLive) {
-                    const isStale = !isUS && qDate && qDate < todayCompact;
-                    if (isStale) {
-                        setAutoQuoteBadgeState('baseline', `舊快照 ${shortDate}`);
-                        if (sourceEl) sourceEl.textContent = `${stock.sourceLabel || '官方資料'}（非今日 ${shortDate}）・昨收 ${prefix}${formatNumber(usePrev, 2)}`;
-                    } else {
-                        setAutoQuoteBadgeState('live', stock.sourceLabel || `官方即時 ${shortDate}`);
-                        if (sourceEl) sourceEl.textContent = `${stock.sourceLabel || '官方即時行情'}${noteSuffix}・昨收 ${prefix}${formatNumber(usePrev, 2)}`;
-                    }
+                const isStale = Boolean(stock.isStale) || (!isUS && qDate && qDate < MIN_TW_BASELINE_DATE);
+
+                if (stock.isLive && !isStale) {
+                    setAutoQuoteBadgeState('live', stock.sourceLabel || `官方即時 ${shortDate}`);
+                    if (sourceEl) sourceEl.textContent = `${stock.sourceLabel || '官方即時行情'}${noteSuffix}・昨收 ${prefix}${formatNumber(usePrev, 2)}`;
+                } else if (isStale) {
+                    setAutoQuoteBadgeState('baseline', `舊快照 ${shortDate}`);
+                    if (sourceEl) sourceEl.textContent = `${stock.sourceLabel || '舊日資料'}（非最新收盤）・昨收 ${prefix}${formatNumber(usePrev, 2)}`;
                 } else {
                     const dateLabel = shortDate || (isUS ? '12/28' : '12/29');
                     setAutoQuoteBadgeState('baseline', `${isUS ? '美股 ' : ''}${dateLabel} 校準`);
@@ -3473,10 +3628,11 @@
             updateHoldingLivePreview();
         }
 
-        async function triggerLiveQuoteLookupForModal(symbol, preferredMarket, showToastOnResult = false) {
-            const cleaned = String(symbol || '').trim().toUpperCase();
+        async function triggerLiveQuoteLookupForModal(symbol, preferredMarket, showToastOnResult = false, forceRefresh = false) {
+            const cleaned = normalizeTickerInput(symbol).toUpperCase();
             if (!cleaned || cleaned.length < 2) return;
 
+            const safePreferred = isTwTickerPattern(cleaned) ? 'TW' : preferredMarket;
             const reqSeq = ++appState.quoteLookupSeq;
             const refreshIcon = document.getElementById('modal-quote-refresh-icon');
             if (refreshIcon) refreshIcon.classList.add('fa-spin');
@@ -3484,16 +3640,18 @@
                 setAutoQuoteBadgeState('loading');
             }
 
-            const liveStock = await fetchLiveQuoteForSymbol(cleaned, preferredMarket);
+            const liveStock = await fetchLiveQuoteForSymbol(cleaned, safePreferred, forceRefresh);
 
             if (refreshIcon) refreshIcon.classList.remove('fa-spin');
             if (reqSeq !== appState.quoteLookupSeq) return;
 
-            const currentInput = String(document.getElementById('holding-symbol')?.value || '').trim().toUpperCase();
+            const currentInput = normalizeTickerInput(document.getElementById('holding-symbol')?.value).toUpperCase();
             if (currentInput !== cleaned && (!appState.matchedStock || appState.matchedStock.symbol !== cleaned)) return;
 
             if (liveStock) {
-                updateLiveQuoteStatusPill('live', '已連線即時報價');
+                if (!liveStock.isStale) {
+                    updateLiveQuoteStatusPill('live', '已連線即時報價');
+                }
                 applyMatchedStockToForm(liveStock);
                 if (showToastOnResult) {
                     const diff = liveStock.todayClose - liveStock.prevClose;
@@ -3501,9 +3659,11 @@
                     const trend = getTrendMeta(diff);
                     const dateTxt = formatCompactDateShort(liveStock.dataDate);
                     showToast(
-                        `已取得 ${liveStock.symbol} ${dateTxt ? `${dateTxt} ` : ''}收盤`,
+                        liveStock.isStale
+                            ? `目前僅取得 ${liveStock.symbol} 舊快照 (${dateTxt})`
+                            : `已取得 ${liveStock.symbol} ${dateTxt ? `${dateTxt} ` : ''}收盤`,
                         `${liveStock.name}：${formatNumber(liveStock.todayClose, 2)}（${trend.sign}${formatNumber(pct, 2)}%，${liveStock.sourceLabel}）`,
-                        'success'
+                        liveStock.isStale ? 'warning' : 'success'
                     );
                 }
             } else {
@@ -3519,10 +3679,12 @@
         }
 
         function refreshCurrentModalSymbolQuote() {
-            const sym = String(document.getElementById('holding-symbol')?.value || '').trim().toUpperCase();
+            const sym = normalizeTickerInput(document.getElementById('holding-symbol')?.value).toUpperCase();
             if (!sym) return;
-            appState.liveQuoteCache.delete(`${appState.modalMarket}:${sym}`);
-            triggerLiveQuoteLookupForModal(sym, appState.modalMarket, true);
+            const market = isTwTickerPattern(sym) ? 'TW' : appState.modalMarket;
+            appState.liveQuoteCache.delete(`TW:${sym}`);
+            appState.liveQuoteCache.delete(`US:${sym}`);
+            triggerLiveQuoteLookupForModal(sym, market, true, true);
         }
 
         function selectSuggestedStock(symbol) {
@@ -3537,8 +3699,8 @@
             hideStockSuggestions();
 
             const todayCompact = getTodayTaipeiCompact();
-            if (!(stock.isLive && stock.dataDate && stock.dataDate >= todayCompact)) {
-                triggerLiveQuoteLookupForModal(stock.symbol, stock.market, false);
+            if (!(stock.isLive && !stock.isStale && stock.dataDate && stock.dataDate >= todayCompact)) {
+                triggerLiveQuoteLookupForModal(stock.symbol, stock.market, false, false);
             }
 
             const sharesInput = document.getElementById('holding-shares');
@@ -3551,7 +3713,7 @@
         }
 
         function handleHoldingSymbolInput(rawVal, fromFocus = false) {
-            const trimmed = String(rawVal || '').trim();
+            const trimmed = normalizeTickerInput(rawVal);
             const upper = trimmed.toUpperCase();
             const clearBtn = document.getElementById('holding-symbol-clear');
             const fallback = document.getElementById('holding-custom-fallback');
@@ -3560,9 +3722,10 @@
                 clearBtn.classList.toggle('hidden', trimmed.length === 0);
             }
 
+            // 智慧切換市場：純英文字母 -> 美股；純數字或數字＋單一尾碼英文字母（如 00881、00991A、00631L）-> 台股！
             if (/^[A-Za-z][A-Za-z.\-]*$/.test(trimmed) && appState.modalMarket !== 'US') {
                 setHoldingModalMarket('US', true);
-            } else if (/^\d{2,}$/.test(trimmed) && appState.modalMarket !== 'TW') {
+            } else if (isTwTickerPattern(trimmed) && appState.modalMarket !== 'TW') {
                 setHoldingModalMarket('TW', true);
             }
 
@@ -3582,9 +3745,9 @@
                     hideStockSuggestions();
                 }
                 const todayCompact = getTodayTaipeiCompact();
-                if (!(exact.isLive && exact.dataDate && exact.dataDate >= todayCompact)) {
+                if (!(exact.isLive && !exact.isStale && exact.dataDate && exact.dataDate >= todayCompact)) {
                     appState.quoteDebounceTimer = setTimeout(() => {
-                        triggerLiveQuoteLookupForModal(exact.symbol, exact.market, false);
+                        triggerLiveQuoteLookupForModal(exact.symbol, exact.market, false, false);
                     }, 360);
                 }
             } else {
@@ -3593,10 +3756,10 @@
 
                 if (trimmed.length >= 2 && matches.length === 0) {
                     if (fallback) fallback.classList.remove('hidden');
-                    const looksLikeTicker = /^\d{4,6}[A-Z]?$/.test(upper) || /^[A-Z]{1,5}(\.[A-Z])?$/.test(upper);
+                    const looksLikeTicker = isTwTickerPattern(upper) || /^[A-Z]{1,5}(\.[A-Z])?$/.test(upper);
                     if (looksLikeTicker) {
                         appState.quoteDebounceTimer = setTimeout(() => {
-                            triggerLiveQuoteLookupForModal(upper, appState.modalMarket, false);
+                            triggerLiveQuoteLookupForModal(upper, appState.modalMarket, false, false);
                         }, 480);
                     }
                 } else {
@@ -3726,7 +3889,7 @@
             if (id) {
                 const target = appState.holdings.find((h) => h.id === id);
                 if (target) {
-                    const mkt = target.market || (target.currency === 'USD' ? 'US' : 'TW');
+                    const mkt = isTwTickerPattern(target.symbol) ? 'TW' : (target.market || (target.currency === 'USD' ? 'US' : 'TW'));
                     setHoldingModalMarket(mkt, true);
                     if (titleEl) titleEl.textContent = '編輯持股';
                     document.getElementById('holding-id').value = target.id;
@@ -3781,12 +3944,12 @@
         function saveHolding(event) {
             event.preventDefault();
             const id = document.getElementById('holding-id').value.trim();
-            let symbol = document.getElementById('holding-symbol').value.trim().toUpperCase();
+            let symbol = normalizeTickerInput(document.getElementById('holding-symbol').value).toUpperCase();
             const shares = Number(document.getElementById('holding-shares').value);
             const cost = Number(document.getElementById('holding-cost').value);
 
             const catalogMatch = appState.matchedStock || findStockBySymbolExact(symbol);
-            let market = appState.modalMarket === 'US' ? 'US' : 'TW';
+            let market = isTwTickerPattern(symbol) ? 'TW' : (appState.modalMarket === 'US' ? 'US' : 'TW');
             let currency = market === 'US' ? 'USD' : 'TWD';
             let name = document.getElementById('holding-name').value.trim();
             let prevClose = Number(document.getElementById('holding-prev-close').value);
@@ -4651,12 +4814,11 @@
             initButtonFeedback();
             initBackgroundKBarCanvas();
 
-            if (appState.usCatalogMigratedCount > 0) {
-                showToast(
-                    '已校準美股最新收盤與分割價',
-                    `已自動更新您已儲存的 ${appState.usCatalogMigratedCount} 檔美股部位至 12/28 實際收盤基準（含 SOXX 3拆1 分割）。`,
-                    'success'
-                );
+            if (appState.twCatalogMigratedCount > 0 || appState.usCatalogMigratedCount > 0) {
+                const parts = [];
+                if (appState.twCatalogMigratedCount > 0) parts.push(`台股 ${appState.twCatalogMigratedCount} 檔（12/29 收盤）`);
+                if (appState.usCatalogMigratedCount > 0) parts.push(`美股 ${appState.usCatalogMigratedCount} 檔（12/28 收盤含分割）`);
+                showToast('已自動校準已儲存持股', `已更新 ${parts.join('、')}，包含最新名稱與真實漲跌幅。`, 'success');
             }
 
             if (isAutoCalibrateEnabled()) {
